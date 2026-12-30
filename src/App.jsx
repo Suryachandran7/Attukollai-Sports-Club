@@ -271,6 +271,16 @@ function Squad() {
     () => data.filter((player) => position === 'All' || player.position === position),
     [data, position],
   )
+  const jerseyGroups = useMemo(() => {
+    const groups = ['blue', 'red'].map((color) => ({
+      color,
+      label: `${color.toUpperCase()} JERSEY`,
+      players: shownPlayers.filter((player) => player.jerseyColor === color),
+    })).filter((group) => group.players.length)
+    const ungroupedPlayers = shownPlayers.filter((player) => !['blue', 'red'].includes(player.jerseyColor))
+    if (ungroupedPlayers.length) groups.push({ color: 'other', label: 'SQUAD', players: ungroupedPlayers })
+    return groups
+  }, [shownPlayers])
   const positionFilters = [
     ['Goalkeepers', 'Goalkeeper'],
     ['Outfielders', 'Outfield'],
@@ -295,35 +305,43 @@ function Squad() {
             ))}
           </div>
         )} />
-        <div className="squad-grid">
-          {shownPlayers.map((player, index) => (
-            <motion.button
-              type="button"
-              className={`player-card ${openCard === index ? 'is-expanded' : ''}`}
-              key={`${player.name}-${player.position}-${index}`}
-              onClick={() => setOpenCard(openCard === index ? null : index)}
-              onMouseLeave={() => setOpenCard(null)}
-              onMouseEnter={() => setOpenCard(index)}
-              whileHover={reduceMotion ? undefined : { y: -7, rotateX: -1.5, rotateY: index % 2 ? 1 : -1, transition: { duration: 0.22 } }}
-              aria-expanded={openCard === index}
-            >
-              <span className="player-photo-slot">
-                {player.photo ? <img src={player.photo} alt="" loading="lazy" /> : <span>PLAYER PHOTO</span>}
-              </span>
-              <span className="player-info">
-                <strong className="player-number">{player.number || '00'}</strong>
-                <span>
-                  <b>{player.name || '[PLAYER NAME]'}</b>
-                  {player.position && !player.position.startsWith('[') && <small>{player.position}</small>}
-                </span>
-              </span>
-              <span className="player-stat-panel">
-                <span>PLAYER PROFILE</span>
-                <strong>{player.stats || '[PLAYER STATS TO BE ADDED]'}</strong>
-              </span>
-            </motion.button>
-          ))}
-        </div>
+        {jerseyGroups.map((group) => (
+          <div className="squad-jersey-group" key={group.color}>
+            <h3 className="squad-jersey-heading">{group.label}</h3>
+            <div className="squad-grid">
+              {group.players.map((player, index) => {
+                const playerKey = `${player.name}-${player.position}-${data.indexOf(player)}`
+                return (
+                  <motion.button
+                    type="button"
+                    className={`player-card ${openCard === playerKey ? 'is-expanded' : ''}`}
+                    key={playerKey}
+                    onClick={() => setOpenCard(openCard === playerKey ? null : playerKey)}
+                    onMouseLeave={() => setOpenCard(null)}
+                    onMouseEnter={() => setOpenCard(playerKey)}
+                    whileHover={reduceMotion ? undefined : { y: -7, rotateX: -1.5, rotateY: index % 2 ? 1 : -1, transition: { duration: 0.22 } }}
+                    aria-expanded={openCard === playerKey}
+                  >
+                    <span className="player-photo-slot">
+                      {player.photo ? <img src={player.photo} alt="" loading="lazy" /> : <span>PLAYER PHOTO</span>}
+                    </span>
+                    <span className="player-info">
+                      <strong className="player-number">{player.number || '00'}</strong>
+                      <span>
+                        <b>{player.name || '[PLAYER NAME]'}</b>
+                        {player.position && !player.position.startsWith('[') && <small>{player.position}</small>}
+                      </span>
+                    </span>
+                    <span className="player-stat-panel">
+                      <span>PLAYER PROFILE</span>
+                      <strong>{player.stats || '[PLAYER STATS TO BE ADDED]'}</strong>
+                    </span>
+                  </motion.button>
+                )
+              })}
+            </div>
+          </div>
+        ))}
         <Reveal className="squad-footnote">
           <span>5-A-SIDE · FIVE PLAYERS ON PITCH · PLAYER DETAILS ARE PLACEHOLDERS</span>
           <a href="#join">INTERESTED IN JOINING? <Arrow diagonal /></a>
