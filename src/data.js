@@ -16,7 +16,14 @@ export const clubStats = {
   trophies: null,
 }
 
-export const players = []
+export const players = [
+  { name: 'Sanjay', number: '7', position: '[POSITION]', photo: '/images/players/sanjay.png', stats: null },
+  { name: 'Niru', number: '11', position: '[POSITION]', photo: '/images/players/niru.png', stats: null },
+  { name: 'Abi', number: '11', position: '[POSITION]', photo: '/images/players/abi.png', stats: null },
+  { name: 'Bhushan', number: '1', position: 'Goalkeeper', photo: '/images/players/bhushan.png', stats: null },
+  { name: 'Karthi', number: '2', position: 'Goalkeeper', photo: '/images/players/karthi.png', stats: null },
+  { name: 'Arun', number: '30', position: '[POSITION]', photo: '/images/players/arun.png', stats: null },
+]
 
 export const matches = {
   fixtures: [],
@@ -27,12 +34,6 @@ export const matches = {
 export const news = []
 
 export const gallery = [
-  {
-    type: 'photo',
-    src: '/images/club-team.jpg',
-    alt: 'ATK FC club photo',
-    caption: 'ATK FC · Club photo',
-  },
   ...[
     '619514299_18077705372350940_7237867223230913618_n.webp',
     '619904197_18052150172441683_1676466503229862361_n.jpg',

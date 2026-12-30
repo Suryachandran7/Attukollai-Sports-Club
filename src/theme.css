@@ -1,0 +1,26 @@
+:root {
+  --page-bg: #050403;
+  --surface: #121010;
+  --gold: #E6C388;
+  --gold-hover: #F0D696;
+  --gold-dark: #BF9E6D;
+  --text: #F5EFE2;
+  --muted: #A9A193;
+  --line: rgba(230, 195, 136, 0.2);
+  --on-gold: #0A0806;
+  --surface-overlay: rgba(18, 16, 16, 0.96);
+  --surface-panel-overlay: rgba(18, 16, 16, 0.94);
+  --hero-overlay-strong: rgba(5, 4, 3, 0.96);
+  --hero-overlay-mid: rgba(5, 4, 3, 0.78);
+  --hero-overlay-soft: rgba(5, 4, 3, 0.48);
+  --hero-overlay-light: rgba(5, 4, 3, 0.42);
+  --image-scrim: rgba(5, 4, 3, 0.72);
+  --modal-scrim: rgba(5, 4, 3, 0.96);
+  --gold-glow: rgba(230, 195, 136, 0.09);
+  --gold-glow-soft: rgba(230, 195, 136, 0.08);
+  --gold-halo: rgba(191, 158, 109, 0.16);
+  --gold-halo-soft: rgba(191, 158, 109, 0.08);
+  --gold-ring: rgba(191, 158, 109, 0.13);
+  --gold-ring-soft: rgba(191, 158, 109, 0.025);
+  --gold-ring-faint: rgba(191, 158, 109, 0.018);
+}

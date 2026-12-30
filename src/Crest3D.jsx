@@ -1,23 +1,26 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { Canvas } from '@react-three/fiber'
+import { Canvas, useThree } from '@react-three/fiber'
 import { ContactShadows, Float, PresentationControls, useGLTF } from '@react-three/drei'
 
 function LogoModel({ interactive, reduceMotion, onLoaded }) {
   const { scene } = useGLTF('/models/atk-fc-logo.glb')
+  const invalidate = useThree((state) => state.invalidate)
 
   useEffect(() => {
+    invalidate()
     onLoaded()
-  }, [onLoaded])
+  }, [invalidate, onLoaded])
 
   return (
     <PresentationControls
       enabled={interactive}
       global={false}
       cursor={interactive}
-      snap={{ mass: 2, tension: 180 }}
+      snap={0.35}
       rotation={[0.08, -0.3, 0]}
       polar={[0, 0]}
-      azimuth={[-0.32, 0.32]}
+      azimuth={[-0.14, 0.14]}
+      speed={0.5}
     >
       <Float
         speed={reduceMotion ? 0 : 0.65}
@@ -32,10 +35,30 @@ function LogoModel({ interactive, reduceMotion, onLoaded }) {
 
 export default function Crest3D({ reduceMotion }) {
   const stageRef = useRef(null)
-  const [active, setActive] = useState(false)
+  const [active, setActive] = useState(true)
   const [loaded, setLoaded] = useState(false)
   const [interactive, setInteractive] = useState(false)
+  const [canvasElement, setCanvasElement] = useState(null)
+  const [webglLost, setWebglLost] = useState(false)
   const markLoaded = useCallback(() => setLoaded(true), [])
+  const handleCanvasCreated = useCallback(({ gl }) => setCanvasElement(gl.domElement), [])
+
+  useEffect(() => {
+    if (!canvasElement) return undefined
+
+    const handleContextLost = (event) => {
+      event.preventDefault()
+      setWebglLost(true)
+    }
+    const handleContextRestored = () => setWebglLost(false)
+
+    canvasElement.addEventListener('webglcontextlost', handleContextLost)
+    canvasElement.addEventListener('webglcontextrestored', handleContextRestored)
+    return () => {
+      canvasElement.removeEventListener('webglcontextlost', handleContextLost)
+      canvasElement.removeEventListener('webglcontextrestored', handleContextRestored)
+    }
+  }, [canvasElement])
 
   useEffect(() => {
     const media = window.matchMedia('(max-width: 680px)')
@@ -59,14 +82,20 @@ export default function Crest3D({ reduceMotion }) {
 
   return (
     <div className={`crest-3d-stage ${interactive ? '' : 'is-static'}`} ref={stageRef} aria-label="ATK FC raised 3D logo">
-      {!loaded && <img className="crest-3d-fallback" src="/images/atk-fc-logo.png" alt="ATK FC logo" />}
+      <img
+        className={`crest-3d-fallback ${loaded && !webglLost ? 'is-hidden' : ''}`}
+        src="/images/atk-fc-logo.png"
+        alt=""
+        aria-hidden="true"
+      />
       <Canvas
-        className={`hero-3d-canvas ${interactive ? '' : 'is-static'}`}
+        className={`hero-3d-canvas ${interactive ? '' : 'is-static'} ${webglLost ? 'is-webgl-lost' : ''}`}
         flat
         camera={{ position: [0, 0, 3.5], fov: 34 }}
         dpr={[1, 2]}
         frameloop={active ? 'always' : 'never'}
         gl={{ alpha: true, antialias: true, powerPreference: 'low-power' }}
+        onCreated={handleCanvasCreated}
         fallback={<img className="crest-3d-fallback" src="/images/atk-fc-logo.png" alt="ATK FC logo" />}
       >
         <ambientLight intensity={1.6} />

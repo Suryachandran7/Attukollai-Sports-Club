@@ -18,10 +18,10 @@ const navItems = [
   ['Join', '#join'],
   ['Contact', '#contact'],
 ]
-const placeholderPlayers = positions.slice(1).map((position) => ({
+const placeholderPlayers = Array.from({ length: 5 }, (_, index) => ({
   name: '[PLAYER NAME]',
   number: '[##]',
-  position,
+  position: index === 0 ? 'Goalkeeper' : 'Outfield',
   stats: null,
 }))
 const placeholderStories = [
@@ -271,12 +271,16 @@ function Squad() {
     () => data.filter((player) => position === 'All' || player.position === position),
     [data, position],
   )
-  const filters = [
-    ['All', 'All'],
+  const positionFilters = [
     ['Goalkeepers', 'Goalkeeper'],
+    ['Outfielders', 'Outfield'],
     ['Defenders', 'Defender'],
     ['Midfielders', 'Midfielder'],
     ['Forwards', 'Forward'],
+  ]
+  const filters = [
+    ['All', 'All'],
+    ...positionFilters.filter(([, filterPosition]) => data.some((player) => player.position === filterPosition)),
   ]
 
   return (
@@ -296,7 +300,7 @@ function Squad() {
             <motion.button
               type="button"
               className={`player-card ${openCard === index ? 'is-expanded' : ''}`}
-              key={`${player.name}-${player.position}`}
+              key={`${player.name}-${player.position}-${index}`}
               onClick={() => setOpenCard(openCard === index ? null : index)}
               onMouseLeave={() => setOpenCard(null)}
               onMouseEnter={() => setOpenCard(index)}
@@ -308,7 +312,10 @@ function Squad() {
               </span>
               <span className="player-info">
                 <strong className="player-number">{player.number || '00'}</strong>
-                <span><b>{player.name || '[PLAYER NAME]'}</b><small>{player.position || '[POSITION]'}</small></span>
+                <span>
+                  <b>{player.name || '[PLAYER NAME]'}</b>
+                  {player.position && !player.position.startsWith('[') && <small>{player.position}</small>}
+                </span>
               </span>
               <span className="player-stat-panel">
                 <span>PLAYER PROFILE</span>
@@ -318,7 +325,7 @@ function Squad() {
           ))}
         </div>
         <Reveal className="squad-footnote">
-          <span>PLAYER DETAILS ARE PLACEHOLDERS</span>
+          <span>5-A-SIDE · FIVE PLAYERS ON PITCH · PLAYER DETAILS ARE PLACEHOLDERS</span>
           <a href="#join">INTERESTED IN JOINING? <Arrow diagonal /></a>
         </Reveal>
       </div>
@@ -597,15 +604,15 @@ function Contact() {
         </div>
         <a className="map-placeholder" href={directionsHref} target="_blank" rel="noreferrer" aria-label={`Get directions to ${siteConfig.groundName}`}>
           <svg role="img" aria-label={`Map location for ${siteConfig.groundName}`} viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice">
-            <g fill="none" stroke="#383838" strokeWidth="10">
+            <g fill="none" stroke="var(--line)" strokeWidth="10">
               <path d="M-10 60 140 90 260 40 410 70" />
               <path d="m-10 190 130-40 180 30 110-40" />
               <path d="m100-10 40 100-20 60 50 100" />
               <path d="m290-10-30 50 40 140-20 70" />
             </g>
-            <path d="M200 80c-17 0-30 13-30 30 0 22 30 48 30 48s30-26 30-48c0-17-13-30-30-30z" fill="#FFD928" />
-            <circle cx="200" cy="110" r="10" fill="#171717" />
-            <text x="200" y="190" textAnchor="middle" fill="#F5F2E8" fontSize="14" fontFamily="Inter, sans-serif">{siteConfig.groundName}</text>
+            <path d="M200 80c-17 0-30 13-30 30 0 22 30 48 30 48s30-26 30-48c0-17-13-30-30-30z" fill="var(--gold)" />
+            <circle cx="200" cy="110" r="10" fill="var(--page-bg)" />
+            <text x="200" y="190" textAnchor="middle" fill="var(--text)" fontSize="14" fontFamily="Inter, sans-serif">{siteConfig.groundName}</text>
           </svg>
           <span className="map-directions">DIRECTIONS <Arrow diagonal /></span>
         </a>
