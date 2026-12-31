@@ -1,6 +1,6 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
-import { ContactShadows, Float, PresentationControls, useGLTF } from '@react-three/drei'
+import { Bounds, ContactShadows, Float, PresentationControls, useGLTF } from '@react-three/drei'
 
 function LogoModel({ interactive, reduceMotion, onLoaded }) {
   const { scene } = useGLTF('/models/atk-fc-logo.glb')
@@ -101,11 +101,13 @@ export default function Crest3D({ reduceMotion }) {
         <ambientLight intensity={1.6} />
         <directionalLight position={[-3, 5, 5]} intensity={1.8} />
         <Suspense fallback={null}>
-          <LogoModel
-            interactive={interactive}
-            reduceMotion={reduceMotion}
-            onLoaded={markLoaded}
-          />
+          <Bounds fit observe margin={1.1}>
+            <LogoModel
+              interactive={interactive}
+              reduceMotion={reduceMotion}
+              onLoaded={markLoaded}
+            />
+          </Bounds>
           <ContactShadows
             position={[0, -1.05, 0]}
             opacity={0.3}

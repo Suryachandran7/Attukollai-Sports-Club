@@ -123,31 +123,37 @@ function Hero() {
 
   return (
     <section className="hero" id="home">
-      <div className="hero-photo" aria-hidden="true">
-        <img src="/images/gallery/652799348_18130047739532527_5420780432291565843_n.jpg" alt="" fetchPriority="high" />
-      </div>
       <div className="hero-inner page-wrap">
-        <div className="hero-crest-column">
-          <div className="hero-crest-frame">
-            <Suspense fallback={<img className="crest-3d-fallback" src="/images/atk-fc-logo.png" alt="ATK FC logo" />}>
-              <Crest3D reduceMotion={reduceMotion} />
-            </Suspense>
+        <motion.h1
+          className="hero-title"
+          initial={reduceMotion ? false : { opacity: 0, y: 70 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: reduceMotion ? 0 : 0.85, ease: 'easeOut' }}
+        >
+          <span className="hero-title-kicker">PLAY WITH</span>
+          <span className="hero-title-word">PRIDE</span>
+        </motion.h1>
+        <div className="hero-artwork">
+          <div className="hero-crest-column" aria-hidden="true">
+            <div className="hero-crest-frame">
+              <Suspense fallback={<img className="crest-3d-fallback" src="/images/atk-fc-logo.png" alt="" />}>
+                <Crest3D reduceMotion={reduceMotion} />
+              </Suspense>
+            </div>
           </div>
         </div>
-        <motion.div
-          className="hero-copy"
-          initial={reduceMotion ? false : { opacity: 0, y: 25 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: reduceMotion ? 0 : 0.8, delay: 0.08, ease: 'easeOut' }}
-        >
-          <p className="eyebrow">FOOTBALL CLUB <span>·</span> {siteConfig.city} <span>·</span> EST. {siteConfig.foundedYear || '[YEAR]'}</p>
-          <h1>PLAY WITH<br /><em>PRIDE</em></h1>
-          <p className="hero-description">The home of ATK FC. Fixtures, squad, news and trials in one place.</p>
+        <div className="hero-side hero-side-left">
+          <span>/01</span>
+          <p>The home of ATK FC. Fixtures, squad, news and trials in one place.</p>
           <div className="hero-actions">
-            <a className="button button-gold" href="#join">JOIN THE CLUB <Arrow diagonal /></a>
-            <a className="button button-glass" href="#matches">VIEW FIXTURES <Arrow /></a>
+            <a className="button button-gold" href="#join">Join the club <Arrow diagonal /></a>
+            <a className="button button-glass" href="#matches">View fixtures <Arrow /></a>
           </div>
-        </motion.div>
+        </div>
+        <div className="hero-side hero-side-right">
+          <span>/02</span>
+          <p>Football from {siteConfig.city}, since {siteConfig.foundedYear}.</p>
+        </div>
       </div>
     </section>
   )
@@ -430,13 +436,20 @@ function NewsSection() {
 }
 
 function GallerySection() {
-  const [selected, setSelected] = useState(null)
+  const [selectedIndex, setSelectedIndex] = useState(null)
   const reduceMotion = useReducedMotion()
+  const items = useMemo(
+    () => [...gallery].sort((a, b) => Number(b.type === 'video') - Number(a.type === 'video')),
+    [],
+  )
+  const selected = selectedIndex === null ? null : items[selectedIndex]
 
   useEffect(() => {
-    if (!selected) return undefined
+    if (selectedIndex === null) return undefined
     const close = (event) => {
-      if (event.key === 'Escape') setSelected(null)
+      if (event.key === 'Escape') setSelectedIndex(null)
+      if (event.key === 'ArrowRight') setSelectedIndex((index) => (index + 1) % items.length)
+      if (event.key === 'ArrowLeft') setSelectedIndex((index) => (index - 1 + items.length) % items.length)
     }
     document.addEventListener('keydown', close)
     document.body.classList.add('modal-open')
@@ -444,25 +457,24 @@ function GallerySection() {
       document.removeEventListener('keydown', close)
       document.body.classList.remove('modal-open')
     }
-  }, [selected])
+  }, [items.length, selectedIndex])
 
   return (
     <section className="section gallery-section" id="gallery">
-      <div className="page-wrap">
-        <SectionTitle title="GALLERY" />
+      <div className="gallery-layout">
+        <h2 className="gallery-heading">ATK FC GALLERY</h2>
         <div className="gallery-mosaic">
-          {gallery.map((item, index) => (
+          {items.map((item, index) => (
             <motion.button
               key={item.src}
-              className={`gallery-photo gallery-photo-${index % 4 + 1} ${item.type === 'video' ? 'gallery-video' : ''}`}
+              className={`gallery-photo ${item.type === 'video' ? 'gallery-video' : ''}`}
               type="button"
-              onClick={() => setSelected(item)}
-              whileHover={reduceMotion ? undefined : { scale: 1.015 }}
+              onClick={() => setSelectedIndex(index)}
+              whileHover={reduceMotion ? undefined : { scale: 1.025 }}
               aria-label={`View ${item.type}: ${item.alt}`}
             >
               <img src={item.type === 'video' ? item.poster : item.src} alt="" loading="lazy" />
               {item.type === 'video' && <span className="gallery-play-mark" aria-hidden="true">▶</span>}
-              <span className="gallery-photo-caption">{item.caption} <Arrow diagonal /></span>
             </motion.button>
           ))}
         </div>
@@ -472,7 +484,7 @@ function GallerySection() {
           <motion.div
             className="lightbox"
             role="presentation"
-            onClick={() => setSelected(null)}
+            onClick={() => setSelectedIndex(null)}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -482,17 +494,18 @@ function GallerySection() {
               className="lightbox-content"
               role="dialog"
               aria-modal="true"
-              aria-label={selected.alt}
+              aria-label={`Gallery viewer: ${selected.alt}`}
               onClick={(event) => event.stopPropagation()}
               initial={reduceMotion ? false : { scale: 0.96, y: 12 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.98, y: 8 }}
             >
-              <button className="lightbox-close" onClick={() => setSelected(null)} type="button" aria-label="Close gallery">×</button>
+              <button className="lightbox-close" onClick={() => setSelectedIndex(null)} type="button" aria-label="Close gallery">×</button>
+              <button className="lightbox-nav lightbox-previous" onClick={() => setSelectedIndex((index) => (index - 1 + items.length) % items.length)} type="button" aria-label="Previous gallery item">‹</button>
+              <button className="lightbox-nav lightbox-next" onClick={() => setSelectedIndex((index) => (index + 1) % items.length)} type="button" aria-label="Next gallery item">›</button>
               {selected.type === 'video'
                 ? <video className="lightbox-video" src={selected.src} controls autoPlay playsInline preload="metadata" aria-label={selected.alt} />
                 : <img src={selected.src} alt={selected.alt} />}
-              <p>{selected.caption}</p>
             </motion.div>
           </motion.div>
         )}

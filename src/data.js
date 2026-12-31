@@ -17,9 +17,9 @@ export const clubStats = {
 }
 
 export const players = [
-  { name: 'Sanjay', number: '7', position: '[POSITION]', jerseyColor: 'blue', photo: '/images/players/sanjay.jpg', stats: null },
-  { name: 'Niru', number: '11', position: '[POSITION]', jerseyColor: 'blue', photo: '/images/players/niru.jpg', stats: null },
-  { name: 'Abi', number: '11', position: '[POSITION]', jerseyColor: 'blue', photo: '/images/players/abi.png', stats: null },
+  { name: 'Sanjay', number: '7', position: '[POSITION]', jerseyColor: 'blue', photo: '/images/players/sanjay-new.jpg', stats: null },
+  { name: 'Niru', number: '11', position: '[POSITION]', jerseyColor: 'blue', photo: '/images/players/niru-new.jpg', stats: null },
+  { name: 'Abi', number: '17', position: '[POSITION]', jerseyColor: 'blue', photo: '/images/players/abi.png', stats: null },
   { name: 'Bhushan', number: '1', position: 'Goalkeeper', jerseyColor: 'red', photo: '/images/players/bhushan.png', stats: null },
   { name: 'Karthi', number: '2', position: 'Goalkeeper', jerseyColor: 'red', photo: '/images/players/karthi.png', stats: null },
   { name: 'Arun', number: '30', position: '[POSITION]', jerseyColor: 'blue', photo: '/images/players/arun.png', stats: null },
