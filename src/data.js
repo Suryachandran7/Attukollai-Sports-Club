@@ -6,7 +6,7 @@ export const siteConfig = {
   phone: '099403 35529',
   email: '',
   instagram: '',
-  whatsapp: '',
+  whatsapp: '917868927511',
   nextMatch: {
     opponent: '',
     dateTime: '',

@@ -1,10 +1,21 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { Canvas, useThree } from '@react-three/fiber'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Bounds, ContactShadows, Float, PresentationControls, useGLTF } from '@react-three/drei'
 
 function LogoModel({ interactive, reduceMotion, onLoaded }) {
   const { scene } = useGLTF('/models/atk-fc-logo.glb')
   const invalidate = useThree((state) => state.invalidate)
+  const modelRef = useRef(null)
+  const elapsed = useRef(0)
+
+  useFrame((_, delta) => {
+    if (reduceMotion || !modelRef.current) return
+    elapsed.current += delta
+    const time = elapsed.current
+    modelRef.current.rotation.y = Math.sin(time * 0.42) * 0.16
+    modelRef.current.rotation.x = Math.sin(time * 0.6) * 0.035
+    modelRef.current.position.y = Math.sin(time * 0.7) * 0.035
+  })
 
   useEffect(() => {
     invalidate()
@@ -23,11 +34,13 @@ function LogoModel({ interactive, reduceMotion, onLoaded }) {
       speed={0.5}
     >
       <Float
-        speed={reduceMotion ? 0 : 0.65}
-        rotationIntensity={reduceMotion ? 0 : 0.035}
-        floatIntensity={reduceMotion ? 0 : 0.08}
+        speed={reduceMotion ? 0 : 0.8}
+        rotationIntensity={reduceMotion ? 0 : 0.025}
+        floatIntensity={reduceMotion ? 0 : 0.12}
       >
-        <primitive object={scene} scale={[1, 1, 3]} />
+        <group ref={modelRef}>
+          <primitive object={scene} scale={[1, 1, 3]} />
+        </group>
       </Float>
     </PresentationControls>
   )

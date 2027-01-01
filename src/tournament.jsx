@@ -220,7 +220,7 @@ export function TournamentFixtures() {
         const year = await fetchYear()
         const { data, error: queryError } = await supabase
           .from('matches')
-          .select('id, year, round, match_no, team_a, team_b, starts_at, score_a, score_b, winner, a:teams!matches_team_a_fkey(name), b:teams!matches_team_b_fkey(name)')
+          .select('id, year, round, match_no, team_a, team_b, starts_at, score_a, score_b, winner, squad_photo_url, a:teams!matches_team_a_fkey(name), b:teams!matches_team_b_fkey(name)')
           .eq('year', year)
         if (queryError) throw queryError
         if (active) setFixtures(data || [])
@@ -259,6 +259,9 @@ export function TournamentFixtures() {
                       <span className="fixture-opponent">{match.b?.name || 'TBD'}</span>
                       {match.score_a != null && match.score_b != null && <b>{match.score_a} – {match.score_b}</b>}
                     </div>
+                    {match.squad_photo_url && (
+                      <img className="tournament-fixture-photo" src={match.squad_photo_url} alt={`Squad photo for match ${match.match_no}`} />
+                    )}
                   </article>
                 )) : <p className="admin-note">No fixtures yet</p>}
               </section>
@@ -297,6 +300,7 @@ const emptyMatch = {
   score_a: '',
   score_b: '',
   winner: '',
+  squad_photo_url: '',
 }
 
 export function AdminPage() {
@@ -310,6 +314,7 @@ export function AdminPage() {
   const [teamSearch, setTeamSearch] = useState('')
   const [fixtures, setFixtures] = useState([])
   const [matchForm, setMatchForm] = useState(emptyMatch)
+  const [squadPhotoFile, setSquadPhotoFile] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -329,7 +334,7 @@ export function AdminPage() {
       (async () => {
         try {
           return await supabase.from('matches')
-            .select('id, year, round, match_no, team_a, team_b, starts_at, score_a, score_b, winner, a:teams!matches_team_a_fkey(name), b:teams!matches_team_b_fkey(name)')
+            .select('id, year, round, match_no, team_a, team_b, starts_at, score_a, score_b, winner, squad_photo_url, a:teams!matches_team_a_fkey(name), b:teams!matches_team_b_fkey(name)')
             .eq('year', tournamentYear)
             .order('round')
             .order('match_no')
@@ -473,6 +478,7 @@ export function AdminPage() {
       winner: match.winner ?? '',
       team_a: match.team_a ?? '',
       team_b: match.team_b ?? '',
+      squad_photo_url: match.squad_photo_url ?? '',
     })
     setError('')
     setNotice('')
@@ -493,8 +499,20 @@ export function AdminPage() {
       score_a: matchForm.score_a === '' ? null : Number(matchForm.score_a),
       score_b: matchForm.score_b === '' ? null : Number(matchForm.score_b),
       winner: matchForm.winner || null,
+      squad_photo_url: matchForm.squad_photo_url || null,
     }
     try {
+      if (squadPhotoFile) {
+        if (!squadPhotoFile.type.startsWith('image/')) throw new Error('Select an image file.')
+        if (squadPhotoFile.size > 10 * 1024 * 1024) throw new Error('Photo must be smaller than 10 MB.')
+        const extension = squadPhotoFile.name.split('.').pop()?.toLowerCase() || 'jpg'
+        const objectPath = `${year}/match-${matchForm.match_no}-${Date.now()}.${extension}`
+        const { error: uploadError } = await supabase.storage
+          .from('match-squad-photos')
+          .upload(objectPath, squadPhotoFile, { contentType: squadPhotoFile.type, upsert: true })
+        if (uploadError) throw uploadError
+        payload.squad_photo_url = supabase.storage.from('match-squad-photos').getPublicUrl(objectPath).data.publicUrl
+      }
       const request = matchForm.id
         ? supabase.from('matches').update(payload).eq('id', matchForm.id)
         : supabase.from('matches').insert(payload)
@@ -502,6 +520,7 @@ export function AdminPage() {
       if (saveError) throw saveError
       setNotice(matchForm.id ? 'Match updated.' : 'Match added.')
       setMatchForm(emptyMatch)
+      setSquadPhotoFile(null)
       await refresh()
     } catch (saveError) {
       setError(adminError(saveError))
@@ -520,6 +539,7 @@ export function AdminPage() {
       if (deleteError) throw deleteError
       setNotice('Match deleted.')
       if (matchForm.id === matchId) setMatchForm(emptyMatch)
+      if (matchForm.id === matchId) setSquadPhotoFile(null)
       await refresh()
     } catch (deleteError) {
       setError(adminError(deleteError))
@@ -619,7 +639,9 @@ export function AdminPage() {
               <label className="form-field"><span>TEAM A SCORE</span><input type="number" min="0" value={matchForm.score_a} onChange={(event) => setMatchForm({ ...matchForm, score_a: event.target.value })} /></label>
               <label className="form-field"><span>TEAM B SCORE</span><input type="number" min="0" value={matchForm.score_b} onChange={(event) => setMatchForm({ ...matchForm, score_b: event.target.value })} disabled={!matchForm.team_b} /></label>
               <label className="form-field"><span>WINNER</span><select value={matchForm.winner} onChange={(event) => setMatchForm({ ...matchForm, winner: event.target.value })}><option value="">No winner yet</option>{possibleWinners.map((team) => <option value={team.id} key={team.id}>{team.name}</option>)}</select></label>
-              <div className="admin-match-actions"><button className="button button-gold" type="submit" disabled={busy}>{matchForm.id ? 'Save match' : 'Add match'}</button>{matchForm.id && <button className="admin-secondary-button" type="button" onClick={() => setMatchForm(emptyMatch)}>Cancel edit</button>}</div>
+              <label className="form-field"><span>MATCH SQUAD PHOTO</span><input type="file" accept="image/*" onChange={(event) => setSquadPhotoFile(event.target.files?.[0] || null)} /></label>
+              {matchForm.squad_photo_url && <img className="admin-match-photo-preview" src={matchForm.squad_photo_url} alt="Current match squad" />}
+              <div className="admin-match-actions"><button className="button button-gold" type="submit" disabled={busy}>{matchForm.id ? 'Save match' : 'Add match'}</button>{matchForm.id && <button className="admin-secondary-button" type="button" onClick={() => { setMatchForm(emptyMatch); setSquadPhotoFile(null) }}>Cancel edit</button>}</div>
             </form>
             {fixtures.length ? fixtures.map((match) => (
               <article className="admin-match" key={match.id}>

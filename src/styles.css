@@ -176,6 +176,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .tournament-fixture .fixture-teams { min-height: 54px; font-size: 21px; }
 .tournament-fixture .fixture-teams > b { font-size: 18px; }
 .tournament-fixture time { color: var(--muted); font-size: 10px; }
+.tournament-fixture-photo { width: 100%; max-height: 260px; margin-top: 12px; object-fit: cover; border-radius: 10px; }
 
 .match-strip { position: relative; z-index: 2; margin-top: -96px; }
 .tournament-section + .match-strip { margin-top: 104px; }
@@ -283,6 +284,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .admin-actions button:hover, .admin-secondary-button:hover { border-color: var(--gold); }
 .admin-match-form { margin-bottom: 20px; padding: 18px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; border: 1px solid var(--line); border-radius: 12px; }
 .admin-match-form .form-field select, .admin-match-form .form-field input { min-height: 44px; }
+.admin-match-photo-preview { width: 100%; max-height: 180px; object-fit: cover; border-radius: 10px; }
 .admin-match-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 9px; }
 .admin-match-actions .button { min-height: 42px; border: 0; }
 .admin-team { padding: 17px 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; border-top: 1px solid var(--line); }
