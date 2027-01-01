@@ -24,13 +24,16 @@ export const clubStats = {
   founded: 2021,
 }
 
+export const SHOW_PHOTOS = false
+
 export const players = [
   { name: 'Sanjay', number: '7', position: '', jerseyColor: 'blue', photo: '/images/players/sanjay-new.webp' },
+  { name: 'Arun', number: '30', position: '', jerseyColor: 'blue', photo: '/images/players/arun.webp' },
   { name: 'Niru', number: '11', position: '', jerseyColor: 'blue', photo: '/images/players/niru-new.webp' },
   { name: 'Abi', number: '17', position: '', jerseyColor: 'blue', photo: '/images/players/abi.webp' },
-  { name: 'Bhushan', number: '1', position: 'Goalkeeper', jerseyColor: 'red', photo: '/images/players/bhushan.webp' },
+  { name: 'Surya', number: '3', position: '', jerseyColor: 'blue', photo: '' },
   { name: 'Karthi', number: '2', position: 'Goalkeeper', jerseyColor: 'red', photo: '/images/players/karthi.webp' },
-  { name: 'Arun', number: '30', position: '', jerseyColor: 'blue', photo: '/images/players/arun.webp' },
+  { name: 'Bhushan', number: '1', position: 'Goalkeeper', jerseyColor: 'red', photo: '/images/players/bhushan.webp' },
 ]
 
 export const matches = {

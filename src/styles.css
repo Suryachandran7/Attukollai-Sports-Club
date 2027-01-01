@@ -125,12 +125,57 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .tournament-register { margin-top: 72px; padding: 32px; display: grid; grid-template-columns: minmax(220px, .55fr) minmax(0, 1.45fr); gap: 34px; border: 1px solid var(--line); border-radius: 16px; background: var(--page-bg); }
 .tournament-register-copy { display: flex; flex-direction: column; justify-content: center; gap: 10px; }
 .tournament-register-copy h3 { margin: 0; color: var(--text); font: 400 clamp(42px, 5vw, 68px)/.95 var(--display); }
+.tournament-registration-content { min-width: 0; }
 .tournament-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .tournament-form .form-field { display: flex; }
-.tournament-player-list { grid-column: 1 / -1; }
+.tournament-player-list { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 9px; }
+.tournament-player-list > span { color: var(--text); font-size: 12px; font-weight: 600; }
+.tournament-player-list > span b { color: var(--gold-dark); }
+.tournament-player-fields { display: grid; gap: 10px; }
+.tournament-player-input { display: flex; align-items: flex-end; gap: 9px; }
+.tournament-player-input > .form-field { flex: 1; }
+.remove-player-button { width: 44px; height: 44px; flex: 0 0 44px; border: 1px solid var(--line); border-radius: 10px; color: var(--gold-hover); background: var(--surface); font-size: 25px; cursor: pointer; }
+.remove-player-button:hover { border-color: var(--gold); }
+.add-player-button { align-self: flex-start; padding: 5px 0; border: 0; color: var(--gold-hover); background: transparent; font-size: 12px; font-weight: 700; cursor: pointer; }
+.registered-teams-block { width: 100%; margin-top: 46px; }
+.registered-teams-heading { margin-bottom: 19px; display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
+.registered-teams-heading h3 { margin: 0; color: var(--text); font: 400 clamp(30px, 4vw, 46px)/1 var(--display); }
+.registered-teams-progress { width: min(230px, 42%); display: flex; flex-direction: column; gap: 8px; }
+.registered-teams-progress > strong { color: var(--gold-hover); font-size: 10px; letter-spacing: 1.4px; text-align: right; }
+.registered-progress-track { height: 2px; overflow: hidden; background: var(--line); }
+.registered-progress-track > span { height: 100%; display: block; background: var(--gold); transition: width .3s ease; }
+.registered-team-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.registered-team-card { min-width: 0; padding: 17px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.registered-team-card-heading { min-width: 0; display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.team-letter-badge { width: 42px; height: 42px; flex: 0 0 42px; display: grid; place-items: center; border-radius: 50%; color: var(--on-gold); background: var(--gold); font: 400 21px/1 var(--display); }
+.registered-team-card-heading > div { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.registered-team-card-heading > div > strong { overflow: hidden; color: var(--text); font: 400 17px/1.1 var(--display); text-overflow: ellipsis; text-transform: uppercase; }
+.registered-team-card-heading > div > span { color: var(--muted); font-size: 10px; text-transform: capitalize; }
+.registered-team-number { color: var(--gold-dark); font-size: 10px; font-weight: 700; }
+.registered-team-players { margin: 0; padding: 6px 0 0; list-style: none; }
+.registered-team-players > li { min-width: 0; min-height: 34px; display: flex; align-items: center; gap: 9px; border-bottom: 1px solid var(--line); }
+.registered-team-players > li:last-child { border-bottom: 0; }
+.registered-team-players > li > span { width: 21px; height: 21px; flex: 0 0 21px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 50%; color: var(--gold-dark); font-size: 8px; font-weight: 700; }
+.registered-team-players > li > b { overflow: hidden; color: var(--text); font-size: 10px; font-weight: 500; text-overflow: ellipsis; text-transform: capitalize; }
+.registered-team-join { min-height: 150px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border: 1px dashed var(--gold-dark); background: transparent; text-align: center; transition: background .2s, border-color .2s; }
+.registered-team-join:hover { border-color: var(--gold); background: var(--gold-halo-soft); }
+.registered-team-join > strong { color: var(--gold-hover); font: 400 21px/1.1 var(--display); }
+.registered-team-join > span { color: var(--muted); font-size: 11px; }
 .tournament-form textarea { width: 100%; min-height: 118px; resize: vertical; padding: 13px 14px; border: 1px solid var(--line); border-radius: 10px; color: var(--text); background: var(--surface); outline: none; }
 .tournament-form textarea:focus { border-color: var(--gold-hover); }
 .tournament-submit { grid-column: 1 / -1; border: 0; }
+.form-success { flex: 1 1 100%; margin: 0; color: var(--gold-hover); font-size: 13px; font-weight: 700; }
+.tournament-fixtures { margin-top: 72px; }
+.tournament-fixtures > .tournament-subtitle { margin-bottom: 20px; }
+.fixture-rounds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.fixture-round { min-width: 0; padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--page-bg); }
+.fixture-round > h4 { margin: 0 0 12px; color: var(--gold-dark); font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; }
+.fixture-round > .admin-note { margin: 0; }
+.tournament-fixture { padding: 13px 0; border-top: 1px solid var(--line); }
+.tournament-fixture .fixture-topline { margin-bottom: 8px; }
+.tournament-fixture .fixture-teams { min-height: 54px; font-size: 21px; }
+.tournament-fixture .fixture-teams > b { font-size: 18px; }
+.tournament-fixture time { color: var(--muted); font-size: 10px; }
 
 .match-strip { position: relative; z-index: 2; margin-top: -96px; }
 .tournament-section + .match-strip { margin-top: 104px; }
@@ -191,6 +236,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .squad-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; perspective: 950px; }
 .player-card { position: relative; width: 100%; min-width: 0; overflow: hidden; padding: 0; display: flex; flex-direction: column; text-align: left; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); cursor: pointer; transition: border-color .22s, box-shadow .22s; }
 .player-card:hover, .player-card:focus-visible { border-color: var(--gold); box-shadow: 0 12px 34px var(--gold-glow); }
+.player-no-photo { width: 100%; min-height: 260px; aspect-ratio: 3 / 4; padding: 24px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; background: radial-gradient(ellipse at 50% 40%, var(--gold-halo) 0%, transparent 58%), var(--surface); }
+.player-no-photo .player-number { font-size: clamp(72px, 9vw, 112px); line-height: .9; }
+.player-no-photo > b { color: var(--text); font-size: clamp(20px, 2.4vw, 28px); font-weight: 700; }
 .player-photo-slot { aspect-ratio: 3 / 4; position: relative; width: 100%; display: grid; place-items: center; overflow: hidden; color: var(--muted); background: var(--surface); font-size: 12px; }
 .player-photo-slot::before { content: ""; position: absolute; z-index: 1; inset: 0; opacity: .55; background: radial-gradient(ellipse at 50% 38%, var(--gold-halo) 0%, transparent 30%), linear-gradient(145deg, transparent 55%, var(--gold-halo-soft)); pointer-events: none; }
 .player-photo-slot::after { content: ""; position: absolute; z-index: 1; inset: 0; background: linear-gradient(180deg, transparent 52%, var(--image-scrim) 100%); pointer-events: none; }
@@ -209,6 +257,57 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .squad-footnote { min-height: 24px; margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 9px; }
 .squad-footnote > a { color: var(--gold); font-size: 9px; font-weight: 700; }
 .squad-footnote .icon { width: 12px; height: 12px; vertical-align: middle; }
+
+.admin-page { min-height: calc(100vh - 180px); padding-top: 56px; padding-bottom: 80px; }
+.admin-heading, .admin-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.admin-heading { margin-bottom: 28px; }
+.admin-heading > div > span { color: var(--gold-dark); font-size: 10px; font-weight: 700; letter-spacing: 2px; }
+.admin-heading h1 { margin: 4px 0 0; color: var(--text); font: 400 clamp(50px, 8vw, 80px)/1 var(--display); }
+.admin-login, .admin-panel { padding: 24px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.admin-login { max-width: 440px; display: grid; gap: 16px; }
+.admin-login .button { border: 0; }
+.admin-content { display: grid; gap: 24px; }
+.admin-panel-heading { margin-bottom: 18px; }
+.admin-panel-heading h2 { margin: 0; color: var(--text); font: 400 30px/1.1 var(--display); }
+.admin-teams-toolbar { margin-bottom: 18px; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.admin-teams-title { display: flex; flex-direction: column; gap: 10px; }
+.admin-teams-title > h2 { margin: 0; color: var(--text); font: 400 30px/1.1 var(--display); }
+.admin-team-counts, .admin-team-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+.admin-team-counts > span { padding: 7px 10px; border: 1px solid var(--line); border-radius: 30px; color: var(--muted); font-size: 10px; }
+.admin-team-counts > span > b { margin-left: 5px; color: var(--gold-hover); }
+.admin-search { min-width: min(230px, 100%); }
+.admin-search input { width: 100%; min-height: 38px; padding: 0 13px; border: 1px solid var(--line); border-radius: 30px; color: var(--text); background: var(--page-bg); font-size: 11px; }
+.admin-search input:focus { border-color: var(--gold-hover); outline: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
+.admin-secondary-button, .admin-actions button { min-height: 38px; padding: 0 13px; border: 1px solid var(--line); border-radius: 30px; color: var(--text); background: var(--page-bg); font-size: 11px; font-weight: 700; cursor: pointer; }
+.admin-actions button:hover, .admin-secondary-button:hover { border-color: var(--gold); }
+.admin-match-form { margin-bottom: 20px; padding: 18px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; border: 1px solid var(--line); border-radius: 12px; }
+.admin-match-form .form-field select, .admin-match-form .form-field input { min-height: 44px; }
+.admin-match-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 9px; }
+.admin-match-actions .button { min-height: 42px; border: 0; }
+.admin-team { padding: 17px 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; border-top: 1px solid var(--line); }
+.admin-team-info { min-width: 0; display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: start; gap: 12px; }
+.admin-team-details { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.admin-team-name-row { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+.admin-team-name-row > strong { color: var(--text); font: 400 20px/1.1 var(--display); text-transform: uppercase; }
+.admin-team-status { padding: 4px 8px; border: 1px solid currentColor; border-radius: 20px; font-size: 9px; font-weight: 700; }
+.status-approved { color: #80bd8b; }
+.status-pending { color: var(--gold-hover); }
+.status-rejected { color: #df8585; }
+.admin-team-contact { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; color: var(--muted); font-size: 11px; }
+.admin-team-contact b { color: var(--text); font-weight: 500; text-transform: capitalize; }
+.admin-team-contact > a { color: var(--gold-hover); font-size: 11px; }
+.admin-team-players { display: flex; flex-wrap: wrap; gap: 6px; }
+.admin-team-players > span { padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; color: var(--muted); background: var(--page-bg); font-size: 9px; text-transform: capitalize; }
+.admin-match { padding: 15px 0; display: flex; align-items: center; justify-content: space-between; gap: 15px; border-top: 1px solid var(--line); }
+.admin-match > strong { color: var(--text); font-size: 14px; }
+.admin-match > span { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+.admin-match { flex-wrap: wrap; }
+.admin-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+.admin-message { margin: 0 0 14px; padding: 13px 16px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; }
+.admin-error { color: var(--gold-hover); }
+.admin-success { color: var(--gold-hover); }
+.admin-note { color: var(--muted); font-size: 12px; }
 
 .story-section { width: min(1264px, calc(100% - 64px)); margin: 104px auto 0; padding: 0; }
 .story-inner { padding: clamp(28px,5vw,56px); display: flex; flex-wrap: wrap; align-items: center; gap: 44px; color: var(--text); border-radius: 28px; background: var(--surface); }
@@ -326,6 +425,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 @media (max-width: 900px) {
   .page-wrap, .section, .story-section, .sponsors-section { width: min(100% - 48px, 760px); }
+  .registered-team-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .site-header { padding-inline: 24px; }
   .site-nav { gap: 17px; }
   .site-nav > a:not(.nav-cta) { font-size: 11px; }
@@ -390,6 +490,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .tournament-register-copy h3 { font-size: 48px; }
   .tournament-form { grid-template-columns: 1fr; }
   .tournament-player-list, .tournament-submit { grid-column: auto; }
+  .registered-teams-block { margin-top: 34px; }
+  .registered-teams-heading { align-items: flex-start; gap: 12px; }
+  .registered-teams-heading h3 { font-size: 30px; }
+  .registered-teams-progress { width: 132px; flex: 0 0 132px; }
+  .registered-team-grid { grid-template-columns: 1fr; }
+  .tournament-fixtures { margin-top: 52px; }
+  .fixture-rounds { grid-template-columns: 1fr; gap: 10px; }
   .tournament-section + .match-strip { margin-top: 72px; }
   .hero + .match-strip { margin-top: 0; }
   .match-strip-card { padding: 20px; border-radius: 18px; gap: 20px; }
@@ -417,6 +524,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .squad-filters button { padding-inline: 11px; font-size: 9px; }
   .squad-grid { gap: 16px; }
   .player-info { min-height: 76px; padding: 10px; gap: 9px; }
+  .player-no-photo { min-height: 210px; padding: 17px; }
+  .player-no-photo .player-number { font-size: 70px; }
   .player-number { font-size: 35px; }
   .player-info b { font-size: 18px; }
   .player-info small { font-size: 9px; }
@@ -470,6 +579,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .footer-details { flex-basis: 100%; font-size: 12px; }
   .ground-location-card { flex-basis: 100%; min-height: 190px; padding: 22px; }
   .footer-bottom { min-height: 48px; font-size: 9px; }
+  .admin-page { padding-top: 34px; padding-bottom: 55px; }
+  .admin-login, .admin-panel { padding: 17px; }
+  .admin-match-form { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 13px; }
+  .admin-teams-toolbar { align-items: stretch; flex-direction: column; }
+  .admin-team-tools { width: 100%; }
+  .admin-search { flex: 1; }
+  .admin-team { grid-template-columns: 1fr; }
+  .admin-team-info { grid-template-columns: 36px minmax(0, 1fr); gap: 9px; }
+  .admin-team-info .team-letter-badge { width: 36px; height: 36px; }
+  .admin-actions { justify-content: flex-end; }
 }
 
 @media (prefers-reduced-motion: reduce) {

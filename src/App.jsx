@@ -6,7 +6,8 @@ import {
   useInView,
   useReducedMotion,
 } from 'framer-motion'
-import { clubStats, gallery, matches, news, players, siteConfig, sponsors } from './data.js'
+import { clubStats, gallery, matches, news, players, SHOW_PHOTOS, siteConfig, sponsors } from './data.js'
+import { AdminPage, RegisteredTeams, TournamentFixtures, TournamentRegistration } from './tournament.jsx'
 
 const Crest3D = lazy(() => import('./Crest3D.jsx'))
 const positions = ['All', 'Goalkeeper', 'Defender', 'Midfielder', 'Forward']
@@ -20,6 +21,7 @@ const navItems = [
   ['Gallery', '#gallery'],
   ['Join', '#join'],
   ['Contact', '#contact', hasContact],
+  ['Admin', '#admin'],
 ].filter(([, , visible]) => visible !== false).map(([label, href]) => [label, href])
 
 function Arrow({ diagonal = false }) {
@@ -153,7 +155,7 @@ function Hero() {
 }
 
 function TournamentSection() {
-  const [error, setError] = useState('')
+  const [registeredTeamsRefresh, setRegisteredTeamsRefresh] = useState(0)
   const tournament = siteConfig.tournament
   const detailItems = [
     ['Dates', tournament.dates],
@@ -175,32 +177,6 @@ function TournamentSection() {
     ['3rd', 'THIRD PLACE'],
     ['4th', 'FOURTH PLACE'],
   ]
-
-  function handleSubmit(event) {
-    event.preventDefault()
-    const whatsapp = tournament.whatsapp.replace(/\D/g, '')
-    const form = new FormData(event.currentTarget)
-    const captainPhone = form.get('captainPhone')
-    const captainDigits = captainPhone.replace(/\D/g, '')
-    if (captainDigits.length < 7 || captainDigits.length > 15) {
-      setError('Enter a valid captain phone number with 7 to 15 digits.')
-      return
-    }
-    if (whatsapp.length < 7) {
-      setError('The tournament WhatsApp number is not set yet. Add it in src/data.js.')
-      return
-    }
-    const message = [
-      'Hello ATK FC, we would like to register a team for the 3s Tournament.',
-      '',
-      `Team name: ${form.get('teamName')}`,
-      `Captain name: ${form.get('captainName')}`,
-      `Captain phone: ${captainPhone}`,
-      `Player names:\n${form.get('players')}`,
-    ]
-    window.open(`https://wa.me/${whatsapp}?text=${encodeURIComponent(message.join('\n'))}`, '_blank', 'noopener,noreferrer')
-    setError('')
-  }
 
   return (
     <section className="tournament-section" id="tournament">
@@ -262,34 +238,17 @@ function TournamentSection() {
           ))}
         </Reveal>
 
-        <Reveal className="tournament-register" delay={0.08}>
+        <Reveal className="tournament-register" delay={0.08} id="team-entry">
           <div className="tournament-register-copy">
             <span>TEAM ENTRY</span>
             <h3>REGISTER<br />YOUR TEAM</h3>
           </div>
-          <form className="tournament-form" onSubmit={handleSubmit}>
-            <label className="form-field">
-              <span>TEAM NAME <b>*</b></span>
-              <input name="teamName" placeholder="Team name" required />
-            </label>
-            <label className="form-field">
-              <span>CAPTAIN NAME <b>*</b></span>
-              <input name="captainName" placeholder="Captain name" autoComplete="name" required />
-            </label>
-            <label className="form-field">
-              <span>CAPTAIN PHONE <b>*</b></span>
-              <input name="captainPhone" type="tel" inputMode="tel" minLength={7} maxLength={20} placeholder="Captain phone" autoComplete="tel" required />
-            </label>
-            <label className="form-field tournament-player-list">
-              <span>PLAYER NAMES <b>*</b></span>
-              <textarea name="players" placeholder="One player name per line" rows={5} required />
-            </label>
-            {error && <p className="form-error" role="alert">{error}</p>}
-            <button className="button button-gold tournament-submit" type="submit">
-              REGISTER YOUR TEAM <Arrow diagonal />
-            </button>
-          </form>
+          <TournamentRegistration onEntryReceived={() => setRegisteredTeamsRefresh((count) => count + 1)} />
         </Reveal>
+        <Reveal className="registered-teams-block" delay={0.08}>
+          <RegisteredTeams refreshKey={registeredTeamsRefresh} />
+        </Reveal>
+        <TournamentFixtures />
       </div>
     </section>
   )
@@ -423,16 +382,7 @@ function Squad() {
     () => data.filter((player) => position === 'All' || player.position === position),
     [data, position],
   )
-  const jerseyGroups = useMemo(() => {
-    const groups = ['blue', 'red'].map((color) => ({
-      color,
-      label: `${color.toUpperCase()} JERSEY`,
-      players: shownPlayers.filter((player) => player.jerseyColor === color),
-    })).filter((group) => group.players.length)
-    const ungroupedPlayers = shownPlayers.filter((player) => !['blue', 'red'].includes(player.jerseyColor))
-    if (ungroupedPlayers.length) groups.push({ color: 'other', label: 'SQUAD', players: ungroupedPlayers })
-    return groups
-  }, [shownPlayers])
+  const jerseyGroups = [{ color: 'squad', label: 'SQUAD', players: shownPlayers }]
   const positionFilters = [
     ['Goalkeepers', 'Goalkeeper'],
     ['Outfielders', 'Outfield'],
@@ -475,16 +425,22 @@ function Squad() {
                     whileHover={reduceMotion ? undefined : { y: -7, rotateX: -1.5, rotateY: index % 2 ? 1 : -1, transition: { duration: 0.22 } }}
                     aria-expanded={openCard === playerKey}
                   >
-                    <span className="player-photo-slot">
-                      {player.photo && <img src={player.photo} alt="" loading="lazy" decoding="async" />}
-                    </span>
-                    <span className="player-info">
-                      {player.number && <strong className="player-number">{player.number}</strong>}
-                      <span>
+                    {SHOW_PHOTOS ? (
+                      <>
+                        <span className="player-photo-slot">
+                          {player.photo && <img src={player.photo} alt="" loading="lazy" decoding="async" />}
+                        </span>
+                        <span className="player-info">
+                          {player.number && <strong className="player-number">{player.number}</strong>}
+                          <span><b>{player.name}</b></span>
+                        </span>
+                      </>
+                    ) : (
+                      <span className="player-no-photo">
+                        {player.number && <strong className="player-number">{player.number}</strong>}
                         <b>{player.name}</b>
-                        {player.position && !player.position.startsWith('[') && <small>{player.position}</small>}
                       </span>
-                    </span>
+                    )}
                     {player.stats && (
                       <span className="player-stat-panel">
                         <strong>{player.stats}</strong>
@@ -789,23 +745,33 @@ function Footer() {
 }
 
 export default function App() {
+  const [isAdminRoute, setIsAdminRoute] = useState(window.location.hash === '#admin')
+
+  useEffect(() => {
+    const updateRoute = () => setIsAdminRoute(window.location.hash === '#admin')
+    window.addEventListener('hashchange', updateRoute)
+    return () => window.removeEventListener('hashchange', updateRoute)
+  }, [])
+
   return (
     <>
       <Header />
-      <main>
-        <Hero />
-        <TournamentSection />
-        <MatchStrip />
-        <ResultsTicker />
-        <MatchCentre />
-        <Squad />
-        <ClubStory />
-        <NewsSection />
-        <GallerySection />
-        <JoinSection />
-        <Sponsors />
-        <Contact />
-      </main>
+      {isAdminRoute ? <AdminPage /> : (
+        <main>
+          <Hero />
+          <TournamentSection />
+          <MatchStrip />
+          <ResultsTicker />
+          <MatchCentre />
+          <Squad />
+          <ClubStory />
+          <NewsSection />
+          <GallerySection />
+          <JoinSection />
+          <Sponsors />
+          <Contact />
+        </main>
+      )}
       <Footer />
     </>
   )
