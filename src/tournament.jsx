@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { QRCodeSVG } from 'qrcode.react'
 import { supabase } from './supabase.js'
 
 const rounds = [
@@ -16,10 +17,41 @@ const indiaDateTime = new Intl.DateTimeFormat('en-IN', {
   timeStyle: 'short',
   timeZone: 'Asia/Kolkata',
 })
+const teamEntryFee = 500
+const teamEntryUpiId = 'surya.meslio@okicici'
+const teamEntryUpiUrl = `upi://pay?${new URLSearchParams({
+  pa: teamEntryUpiId,
+  pn: 'ATK FC',
+  am: String(teamEntryFee),
+  cu: 'INR',
+  tn: 'ATK FC team entry',
+}).toString()}`
+const razorpayCheckoutUrl = 'https://checkout.razorpay.com/v1/checkout.js'
+
+function loadRazorpayCheckout() {
+  if (window.Razorpay) return Promise.resolve()
+  return new Promise((resolve, reject) => {
+    const existingScript = document.querySelector(`script[src="${razorpayCheckoutUrl}"]`)
+    if (existingScript) {
+      existingScript.addEventListener('load', resolve, { once: true })
+      existingScript.addEventListener('error', () => reject(new Error('Unable to load secure card checkout.')), { once: true })
+      return
+    }
+    const script = document.createElement('script')
+    script.src = razorpayCheckoutUrl
+    script.async = true
+    script.onload = resolve
+    script.onerror = () => reject(new Error('Unable to load secure card checkout.'))
+    document.body.appendChild(script)
+  })
+}
 
 function databaseMessage(error) {
   if (error?.code === '23505') return 'Team name already taken'
   if (error?.code === '23514') return 'Please check your details'
+  if (error?.code === 'PGRST202') {
+    return 'Team registration is not ready on the server. Apply the tournament compatibility migration in Supabase, then reload the API schema cache.'
+  }
   return error?.message || 'Something went wrong. Please try again.'
 }
 
@@ -35,8 +67,72 @@ export function TournamentRegistration({ onEntryReceived }) {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [paymentMethod, setPaymentMethod] = useState('upi')
+  const [registeredTeamId, setRegisteredTeamId] = useState(null)
   const [playerFields, setPlayerFields] = useState([0, 1, 2])
   const nextPlayerId = useRef(3)
+
+  async function startCardPayment(teamId = registeredTeamId) {
+    if (!teamId || !supabase) return
+    setError('')
+    setSubmitting(true)
+    try {
+      const { data: order, error: orderError } = await supabase.functions.invoke('razorpay', {
+        body: { action: 'create_order', teamId },
+      })
+      if (orderError) throw orderError
+      if (!order?.orderId || !order?.keyId) throw new Error(order?.error || 'Unable to start secure card checkout.')
+      await loadRazorpayCheckout()
+      if (!window.Razorpay) throw new Error('Secure card checkout did not load.')
+
+      const checkout = new window.Razorpay({
+        key: order.keyId,
+        amount: order.amount,
+        currency: order.currency,
+        name: order.name,
+        description: order.description,
+        order_id: order.orderId,
+        image: '/images/atk-fc-logo.png',
+        theme: { color: '#b89962' },
+        handler: async (paymentResponse) => {
+          setSubmitting(true)
+          setError('')
+          try {
+            const { data: verification, error: verificationError } = await supabase.functions.invoke('razorpay', {
+              body: {
+                action: 'verify_payment',
+                teamId,
+                razorpay_order_id: paymentResponse.razorpay_order_id,
+                razorpay_payment_id: paymentResponse.razorpay_payment_id,
+                razorpay_signature: paymentResponse.razorpay_signature,
+              },
+            })
+            if (verificationError) throw verificationError
+            if (!verification?.verified) throw new Error(verification?.error || 'Payment could not be verified.')
+            setRegisteredTeamId(null)
+            setMessage(`₹${teamEntryFee} card payment received and verified. Your team entry is awaiting approval.`)
+            onEntryReceived?.()
+          } catch (verificationError) {
+            setError(verificationError?.message || 'Payment was received but could not be verified. Contact the organisers with your payment ID.')
+          } finally {
+            setSubmitting(false)
+          }
+        },
+        modal: {
+          ondismiss: () => setMessage('Checkout closed. Your team entry is saved; you can reopen secure payment.'),
+        },
+      })
+      checkout.on('payment.failed', (failure) => {
+        setError(failure?.error?.description || 'Card payment failed. You can retry secure checkout.')
+        setSubmitting(false)
+      })
+      checkout.open()
+    } catch (checkoutError) {
+      setError(checkoutError?.message || 'Unable to start secure card checkout.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -50,16 +146,38 @@ export function TournamentRegistration({ onEntryReceived }) {
 
     const formData = new FormData(event.currentTarget)
     const playerNames = formData.getAll('playerName').map((name) => name.trim())
+    const submittedPaymentMethod = paymentMethod === 'upi' ? 'online' : paymentMethod
     setSubmitting(true)
     try {
-      const { error: submitError } = await supabase.rpc('register_team', {
+      if (submittedPaymentMethod === 'card') {
+        const { data: gatewayStatus, error: gatewayError } = await supabase.functions.invoke('razorpay', {
+          body: { action: 'check_config' },
+        })
+        if (gatewayError) throw gatewayError
+        if (!gatewayStatus?.configured) {
+          throw new Error('Card checkout is not configured yet. Please choose UPI or cash for now.')
+        }
+      }
+
+      const { data: teamId, error: submitError } = await supabase.rpc('register_team_with_payment', {
         p_name: formData.get('teamName').trim(),
         p_captain: formData.get('captainName').trim(),
         p_phone: formData.get('captainPhone').trim(),
         p_players: playerNames.join('\n'),
+        p_payment_method: submittedPaymentMethod,
+        p_payment_ref: submittedPaymentMethod === 'online' ? formData.get('paymentRef').trim() : null,
       })
       if (submitError) throw submitError
-      setMessage('Entry received')
+      if (submittedPaymentMethod === 'card') {
+        const newTeamId = Number(teamId)
+        if (!Number.isSafeInteger(newTeamId) || newTeamId <= 0) throw new Error('Team entry was created, but checkout could not identify it. Contact the organisers before trying again.')
+        setRegisteredTeamId(newTeamId)
+        setMessage('Team entry saved. Complete secure card payment to finish registration.')
+      } else {
+        setMessage(submittedPaymentMethod === 'online'
+          ? 'Entry received. UPI payment is pending admin verification.'
+          : 'Entry received. Pay ₹500 in cash to the tournament organisers.')
+      }
       formElement.reset()
       setPlayerFields([0, 1, 2])
       nextPlayerId.current = 3
@@ -73,54 +191,140 @@ export function TournamentRegistration({ onEntryReceived }) {
 
   return (
       <form className="tournament-form" onSubmit={handleSubmit}>
-        <label className="form-field">
-          <span>TEAM NAME <b>*</b></span>
-          <input name="teamName" placeholder="Team name" required />
-        </label>
-        <label className="form-field">
-          <span>CAPTAIN NAME <b>*</b></span>
-          <input name="captainName" placeholder="Captain name" autoComplete="name" required />
-        </label>
-        <label className="form-field">
-          <span>CAPTAIN PHONE <b>*</b></span>
-          <input name="captainPhone" type="tel" inputMode="tel" minLength={7} maxLength={20} placeholder="Captain phone" autoComplete="tel" required />
-        </label>
-        <div className="tournament-player-list">
-          <span>PLAYER NAMES <b>*</b></span>
-          <div className="tournament-player-fields">
-            {playerFields.map((fieldId, index) => (
-              <div className="tournament-player-input" key={fieldId}>
-                <label className="form-field">
-                  <span>PLAYER {index + 1} <b>*</b></span>
-                  <input name="playerName" maxLength={40} placeholder={`Player ${index + 1}`} required />
-                </label>
-                {index >= 3 && (
+        {!registeredTeamId ? (
+          <>
+            <div className="tournament-details-grid">
+              <label className="form-field">
+                <span>TEAM NAME <b>*</b></span>
+                <input name="teamName" minLength={2} maxLength={40} placeholder="Team name" required />
+              </label>
+              <label className="form-field">
+                <span>CAPTAIN NAME <b>*</b></span>
+                <input name="captainName" minLength={2} maxLength={40} placeholder="Captain name" autoComplete="name" required />
+              </label>
+              <label className="form-field">
+                <span>CAPTAIN PHONE <b>*</b></span>
+                <input name="captainPhone" type="tel" inputMode="tel" pattern="\+?[0-9]{10,13}" minLength={10} maxLength={14} placeholder="Captain phone" autoComplete="tel" required />
+              </label>
+              <div className="tournament-player-list">
+                <span>PLAYER NAMES <b>*</b></span>
+                <div className="tournament-player-fields">
+                  {playerFields.map((fieldId, index) => (
+                    <div className="tournament-player-input" key={fieldId}>
+                      <label className="form-field">
+                        <span>PLAYER {index + 1} <b>*</b></span>
+                        <input name="playerName" maxLength={40} placeholder={`Player ${index + 1}`} required />
+                      </label>
+                      {index >= 3 && (
+                        <button
+                          className="remove-player-button"
+                          type="button"
+                          aria-label={`Remove player ${index + 1}`}
+                          onClick={() => setPlayerFields((fields) => fields.filter((id) => id !== fieldId))}
+                        >×</button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                {playerFields.length < 5 && (
                   <button
-                    className="remove-player-button"
+                    className="add-player-button"
                     type="button"
-                    aria-label={`Remove player ${index + 1}`}
-                    onClick={() => setPlayerFields((fields) => fields.filter((id) => id !== fieldId))}
-                  >×</button>
+                    onClick={() => {
+                      setPlayerFields((fields) => [...fields, nextPlayerId.current])
+                      nextPlayerId.current += 1
+                    }}
+                  >+ Add player</button>
                 )}
               </div>
-            ))}
+            </div>
+
+            <div className="tournament-checkout">
+              <div className="tournament-checkout-heading">
+                <span>SECURE CHECKOUT</span>
+                <h4>Choose a payment method</h4>
+              </div>
+              <div className="tournament-checkout-layout">
+                <div className="tournament-payment-panel">
+                  <div className="tournament-payment-tabs" role="tablist" aria-label="Payment method">
+                    {[
+                      ['upi', 'UPI', '◉'],
+                      ['card', 'Credit / Debit cards', '▰'],
+                      ['cash', 'Cash', '₹'],
+                    ].map(([method, label, icon]) => (
+                      <button
+                        key={method}
+                        type="button"
+                        role="tab"
+                        aria-selected={paymentMethod === method}
+                        className={paymentMethod === method ? 'active' : ''}
+                        onClick={() => setPaymentMethod(method)}
+                      >
+                        <span aria-hidden="true">{icon}</span>{label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="tournament-payment-content" role="tabpanel">
+                    {paymentMethod === 'upi' && (
+                      <>
+                        <div className="tournament-upi-instructions">
+                          <div>
+                            <span>UPI QR</span>
+                            <div className="tournament-upi-qr"><QRCodeSVG value={teamEntryUpiUrl} size={132} level="M" /></div>
+                          </div>
+                          <div className="tournament-upi-guide">
+                            <p>Scan and pay with any UPI app</p>
+                            <div className="tournament-upi-apps" aria-label="UPI apps">GPay <b>PhonePe</b> Paytm BHIM</div>
+                            <span>Pay exactly ₹{teamEntryFee} to {teamEntryUpiId}</span>
+                          </div>
+                        </div>
+                        <a className="tournament-upi-open" href={teamEntryUpiUrl}>Open UPI app</a>
+                        <label className="form-field">
+                          <span>UPI TRANSACTION ID / UTR <b>*</b></span>
+                          <input name="paymentRef" inputMode="numeric" pattern="[0-9]{12}" minLength={12} maxLength={12} placeholder="12-digit transaction ID" required />
+                        </label>
+                      </>
+                    )}
+                    {paymentMethod === 'card' && (
+                      <div className="tournament-card-checkout">
+                        <p>You’ll continue to Razorpay’s secure checkout to pay by credit or debit card. ATK FC does not collect or store your card details.</p>
+                        <div className="tournament-card-brands" aria-label="Accepted payment cards"><span>VISA</span><span>Mastercard</span><span>RuPay</span></div>
+                        <p className="tournament-gateway-note">Card payment is verified securely before the team entry is marked paid.</p>
+                      </div>
+                    )}
+                    {paymentMethod === 'cash' && (
+                      <div className="tournament-cash-checkout">
+                        <strong>Pay ₹{teamEntryFee} to the tournament organisers.</strong>
+                        <span>Your entry will be marked pending until cash receipt is confirmed.</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <aside className="tournament-price-details">
+                  <h5>Price details</h5>
+                  <div><span>Team registration</span><strong>₹{teamEntryFee}</strong></div>
+                  <div className="tournament-price-total"><span>Total payable amount</span><strong>₹{teamEntryFee}</strong></div>
+                  <p>One-time tournament entry fee</p>
+                </aside>
+              </div>
+            </div>
+          </>
+        ) : (
+          <div className="tournament-card-pending">
+            <strong>Team entry saved · #{registeredTeamId}</strong>
+            <span>Complete the ₹{teamEntryFee} secure card payment to finish registration.</span>
+            <button className="button button-gold" type="button" onClick={() => startCardPayment()} disabled={submitting}>
+              {submitting ? 'CONNECTING…' : `PAY ₹${teamEntryFee} SECURELY`}
+            </button>
           </div>
-          {playerFields.length < 5 && (
-            <button
-              className="add-player-button"
-              type="button"
-              onClick={() => {
-                setPlayerFields((fields) => [...fields, nextPlayerId.current])
-                nextPlayerId.current += 1
-              }}
-            >+ Add player</button>
-          )}
-        </div>
+        )}
         {error && <p className="form-error" role="alert">{error}</p>}
         {message && <p className="form-success" role="status">{message}</p>}
-        <button className="button button-gold tournament-submit" type="submit" disabled={submitting}>
-          {submitting ? 'SENDING…' : 'REGISTER YOUR TEAM'}
-        </button>
+        {!registeredTeamId && (
+          <button className="button button-gold tournament-submit" type="submit" disabled={submitting}>
+            {submitting ? 'SAVING ENTRY…' : paymentMethod === 'card' ? `REGISTER & CONTINUE TO PAYMENT · ₹${teamEntryFee}` : 'REGISTER YOUR TEAM'}
+          </button>
+        )}
       </form>
   )
 }
@@ -174,12 +378,14 @@ export function RegisteredTeams({ refreshKey }) {
           <div className="registered-team-grid">
             {registeredTeams.map((team, index) => {
               const players = (team.players || '').split('\n').map((player) => player.trim()).filter(Boolean)
+              const teamId = team.id ?? team.team_id
+              const teamName = team.name ?? team.team_name
               return (
-                <article className="registered-team-card" key={team.id || `${team.team_name}-${index}`}>
+                <article className="registered-team-card" key={teamId || `${teamName}-${index}`}>
                   <header className="registered-team-card-heading">
-                    <span className="team-letter-badge">{(team.team_name || 'T').charAt(0).toUpperCase()}</span>
+                    <span className="team-letter-badge">{(teamName || 'T').charAt(0).toUpperCase()}</span>
                     <div>
-                      <strong>{team.team_name}</strong>
+                      <strong>{teamName}</strong>
                       <span>Captain · {team.captain_name}</span>
                     </div>
                     <span className="registered-team-number">#{String(index + 1).padStart(2, '0')}</span>
@@ -220,7 +426,7 @@ export function TournamentFixtures() {
         const year = await fetchYear()
         const { data, error: queryError } = await supabase
           .from('matches')
-          .select('id, year, round, match_no, team_a, team_b, starts_at, score_a, score_b, winner, squad_photo_url, a:teams!matches_team_a_fkey(name), b:teams!matches_team_b_fkey(name)')
+          .select('id, year, round, match_no, team_a, team_b, starts_at, score_a, score_b, winner, squad_photo_url:photo_url, a:teams!matches_team_a_fkey(name), b:teams!matches_team_b_fkey(name)')
           .eq('year', year)
         if (queryError) throw queryError
         if (active) setFixtures(data || [])
@@ -325,7 +531,7 @@ export function AdminPage() {
       (async () => {
         try {
           return await supabase.from('teams')
-            .select('id, year, name, status, created_at, team_contacts(team_id, captain_name, captain_phone, players)')
+            .select('id, year, name, status, payment_method, payment_status, created_at, team_contacts(team_id, captain_name, captain_phone, players, pay_method, pay_ref, paid)')
             .eq('year', tournamentYear)
         } catch (error) {
           return { error }
@@ -334,7 +540,7 @@ export function AdminPage() {
       (async () => {
         try {
           return await supabase.from('matches')
-            .select('id, year, round, match_no, team_a, team_b, starts_at, score_a, score_b, winner, squad_photo_url, a:teams!matches_team_a_fkey(name), b:teams!matches_team_b_fkey(name)')
+            .select('id, year, round, match_no, team_a, team_b, starts_at, score_a, score_b, winner, squad_photo_url:photo_url, a:teams!matches_team_a_fkey(name), b:teams!matches_team_b_fkey(name)')
             .eq('year', tournamentYear)
             .order('round')
             .order('match_no')
@@ -350,7 +556,9 @@ export function AdminPage() {
     } else {
       const loadedTeams = teamResult.data || []
       setTeams(loadedTeams)
-      setTeamOptions(loadedTeams.map(({ id, name }) => ({ id, name })))
+      setTeamOptions(loadedTeams
+        .filter((team) => team.status === 'approved')
+        .map(({ id, name }) => ({ id, name })))
     }
     if (matchResult.error) {
       errors.push(`Matches: ${adminError(matchResult.error)}`)
@@ -469,6 +677,25 @@ export function AdminPage() {
     }
   }
 
+  async function updateTeamPayment(teamId, paid) {
+    setError('')
+    setNotice('')
+    setBusy(true)
+    try {
+      const { error: paymentError } = await supabase.rpc('admin_set_team_paid', {
+        p_team_id: teamId,
+        p_paid: paid,
+      })
+      if (paymentError) throw paymentError
+      setNotice(paid ? 'Payment marked as received.' : 'Payment marked as pending.')
+      await refresh()
+    } catch (paymentError) {
+      setError(adminError(paymentError))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   function editMatch(match) {
     setMatchForm({
       ...match,
@@ -499,7 +726,7 @@ export function AdminPage() {
       score_a: matchForm.score_a === '' ? null : Number(matchForm.score_a),
       score_b: matchForm.score_b === '' ? null : Number(matchForm.score_b),
       winner: matchForm.winner || null,
-      squad_photo_url: matchForm.squad_photo_url || null,
+      photo_url: matchForm.squad_photo_url || null,
     }
     try {
       if (squadPhotoFile) {
@@ -511,7 +738,7 @@ export function AdminPage() {
           .from('match-squad-photos')
           .upload(objectPath, squadPhotoFile, { contentType: squadPhotoFile.type, upsert: true })
         if (uploadError) throw uploadError
-        payload.squad_photo_url = supabase.storage.from('match-squad-photos').getPublicUrl(objectPath).data.publicUrl
+        payload.photo_url = supabase.storage.from('match-squad-photos').getPublicUrl(objectPath).data.publicUrl
       }
       const request = matchForm.id
         ? supabase.from('matches').update(payload).eq('id', matchForm.id)
@@ -595,6 +822,14 @@ export function AdminPage() {
               const status = ['approved', 'rejected'].includes(team.status) ? team.status : 'pending'
               const statusLabel = status === 'pending' ? 'Waiting' : status === 'approved' ? 'Approved' : 'Rejected'
               const contacts = contactRows(team.team_contacts)
+              const paymentMethod = contacts[0]?.pay_method || team.payment_method
+              const isPaid = contacts[0]?.paid ?? team.payment_status === 'paid'
+              const paymentRef = contacts[0]?.pay_ref
+              const paymentUnrecorded = team.payment_method === 'unspecified'
+                && team.payment_status === 'unrecorded'
+                && !contacts[0]?.paid
+                && !paymentRef
+              const paymentStatus = isPaid ? 'Paid' : paymentUnrecorded ? 'Not recorded' : 'Pending'
               const players = contacts.flatMap((contact) => (contact.players || '').split('\n').map((player) => player.trim()).filter(Boolean))
               return (
                 <article className="admin-team" key={team.id}>
@@ -604,6 +839,7 @@ export function AdminPage() {
                       <div className="admin-team-name-row">
                         <strong>{team.name}</strong>
                         <span className={`admin-team-status status-${status}`}>{statusLabel}</span>
+                        <span className="admin-team-payment">{paymentUnrecorded ? 'Payment unrecorded' : paymentMethod === 'online' ? `UPI${paymentRef ? ` · Ref ${paymentRef}` : ''}` : paymentMethod === 'card' ? 'Card' : paymentMethod === 'cash' ? 'Cash' : 'Payment unrecorded'} · ₹{teamEntryFee} · {paymentStatus}</span>
                       </div>
                       {contacts.map((contact, contactIndex) => (
                         <div className="admin-team-contact" key={`${contact.team_id}-${contactIndex}`}>
@@ -621,11 +857,19 @@ export function AdminPage() {
                   <div className="admin-actions">
                     {status !== 'approved' && <button type="button" onClick={() => updateTeam(team.id, 'approved')} disabled={busy}>Approve</button>}
                     {status !== 'rejected' && <button type="button" onClick={() => updateTeam(team.id, 'rejected')} disabled={busy}>Reject</button>}
+                    <button type="button" onClick={() => updateTeamPayment(team.id, !isPaid)} disabled={busy}>{isPaid ? 'Mark unpaid' : 'Mark paid'}</button>
                     <button type="button" onClick={() => deleteTeam(team.id)} disabled={busy}>Delete</button>
                   </div>
                 </article>
               )
             }) : <p className="admin-note">{normalizedSearch ? 'No matching teams.' : 'No teams entered for this year.'}</p>}
+          </section>
+
+          <section className="admin-panel">
+            <div className="admin-panel-heading">
+              <h2>WhatsApp controls</h2>
+            </div>
+            <p className="admin-note">From the configured admin WhatsApp number: NEW, TEAMS, TEAM &lt;id&gt;, APPROVE &lt;id&gt;, REJECT &lt;id&gt;, DELETE &lt;id&gt; (confirm when prompted), PAID &lt;id&gt;, MATCHES, SCORE R64-1 2-1, or CLEAR R64-1. Send a squad photo with caption R64-1.</p>
           </section>
 
           <section className="admin-panel">
