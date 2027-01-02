@@ -69,8 +69,20 @@ export function TournamentRegistration({ onEntryReceived }) {
   const [submitting, setSubmitting] = useState(false)
   const [paymentMethod, setPaymentMethod] = useState('upi')
   const [registeredTeamId, setRegisteredTeamId] = useState(null)
+  const [copiedUpiId, setCopiedUpiId] = useState(false)
+  const [showMobileQr, setShowMobileQr] = useState(false)
   const [playerFields, setPlayerFields] = useState([0, 1, 2])
   const nextPlayerId = useRef(3)
+
+  async function copyUpiId() {
+    try {
+      await navigator.clipboard.writeText(teamEntryUpiId)
+      setCopiedUpiId(true)
+      window.setTimeout(() => setCopiedUpiId(false), 1600)
+    } catch {
+      setError('Unable to copy the UPI ID. Please copy it manually.')
+    }
+  }
 
   async function startCardPayment(teamId = registeredTeamId) {
     if (!teamId || !supabase) return
@@ -145,7 +157,7 @@ export function TournamentRegistration({ onEntryReceived }) {
     }
 
     const formData = new FormData(event.currentTarget)
-    const playerNames = formData.getAll('playerName').map((name) => name.trim())
+    const playerNames = formData.getAll('playerName').map((name) => name.trim()).filter(Boolean)
     const submittedPaymentMethod = paymentMethod === 'upi' ? 'online' : paymentMethod
     setSubmitting(true)
     try {
@@ -193,28 +205,43 @@ export function TournamentRegistration({ onEntryReceived }) {
       <form className="tournament-form" onSubmit={handleSubmit}>
         {!registeredTeamId ? (
           <>
-            <div className="tournament-details-grid">
-              <label className="form-field">
-                <span>TEAM NAME <b>*</b></span>
-                <input name="teamName" minLength={2} maxLength={40} placeholder="Team name" required />
-              </label>
-              <label className="form-field">
-                <span>CAPTAIN NAME <b>*</b></span>
-                <input name="captainName" minLength={2} maxLength={40} placeholder="Captain name" autoComplete="name" required />
-              </label>
-              <label className="form-field">
-                <span>CAPTAIN PHONE <b>*</b></span>
-                <input name="captainPhone" type="tel" inputMode="tel" pattern="\+?[0-9]{10,13}" minLength={10} maxLength={14} placeholder="Captain phone" autoComplete="tel" required />
-              </label>
+            <section className="tournament-form-step">
+              <header className="tournament-step-heading">
+                <span className="tournament-step-number">1</span>
+                <div><h4>Team</h4><p>All fields are required</p></div>
+              </header>
+              <div className="tournament-details-grid">
+                <label className="form-field tournament-team-name">
+                  <span>Team name</span>
+                  <input name="teamName" minLength={2} maxLength={40} placeholder="Enter team name" required />
+                </label>
+                <label className="form-field">
+                  <span>Captain name</span>
+                  <input name="captainName" minLength={2} maxLength={40} placeholder="Enter captain name" autoComplete="name" required />
+                </label>
+                <label className="form-field">
+                  <span>Captain phone</span>
+                  <input name="captainPhone" type="tel" inputMode="tel" pattern="\+?[0-9]{10,13}" minLength={10} maxLength={14} placeholder="Enter phone number" autoComplete="tel" required />
+                </label>
+              </div>
+            </section>
+
+            <section className="tournament-form-step tournament-players-step">
+              <header className="tournament-step-heading">
+                <span className="tournament-step-number">2</span>
+                <div><h4>Players (optional)</h4><p>Match lineups can vary during the tournament</p></div>
+              </header>
               <div className="tournament-player-list">
-                <span>PLAYER NAMES <b>*</b></span>
                 <div className="tournament-player-fields">
                   {playerFields.map((fieldId, index) => (
                     <div className="tournament-player-input" key={fieldId}>
-                      <label className="form-field">
-                        <span>PLAYER {index + 1} <b>*</b></span>
-                        <input name="playerName" maxLength={40} placeholder={`Player ${index + 1}`} required />
-                      </label>
+                      <span className="tournament-player-number" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+                      <input
+                        name="playerName"
+                        aria-label={`Player ${index + 1} name`}
+                        maxLength={40}
+                        placeholder="Player name (optional)"
+                      />
                       {index >= 3 && (
                         <button
                           className="remove-player-button"
@@ -225,89 +252,92 @@ export function TournamentRegistration({ onEntryReceived }) {
                       )}
                     </div>
                   ))}
+                  {playerFields.length < 5 && (
+                    <button
+                      className="add-player-button"
+                      type="button"
+                      onClick={() => {
+                        setPlayerFields((fields) => [...fields, nextPlayerId.current])
+                        nextPlayerId.current += 1
+                      }}
+                    >+ Add player</button>
+                  )}
                 </div>
-                {playerFields.length < 5 && (
-                  <button
-                    className="add-player-button"
-                    type="button"
-                    onClick={() => {
-                      setPlayerFields((fields) => [...fields, nextPlayerId.current])
-                      nextPlayerId.current += 1
-                    }}
-                  >+ Add player</button>
-                )}
               </div>
-            </div>
+            </section>
 
-            <div className="tournament-checkout">
-              <div className="tournament-checkout-heading">
-                <span>SECURE CHECKOUT</span>
-                <h4>Choose a payment method</h4>
-              </div>
-              <div className="tournament-checkout-layout">
-                <div className="tournament-payment-panel">
-                  <div className="tournament-payment-tabs" role="tablist" aria-label="Payment method">
-                    {[
-                      ['upi', 'UPI', '◉'],
-                      ['card', 'Credit / Debit cards', '▰'],
-                      ['cash', 'Cash', '₹'],
-                    ].map(([method, label, icon]) => (
-                      <button
-                        key={method}
-                        type="button"
-                        role="tab"
-                        aria-selected={paymentMethod === method}
-                        className={paymentMethod === method ? 'active' : ''}
-                        onClick={() => setPaymentMethod(method)}
-                      >
-                        <span aria-hidden="true">{icon}</span>{label}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="tournament-payment-content" role="tabpanel">
-                    {paymentMethod === 'upi' && (
-                      <>
-                        <div className="tournament-upi-instructions">
-                          <div>
-                            <span>UPI QR</span>
-                            <div className="tournament-upi-qr"><QRCodeSVG value={teamEntryUpiUrl} size={132} level="M" /></div>
-                          </div>
-                          <div className="tournament-upi-guide">
-                            <p>Scan and pay with any UPI app</p>
-                            <div className="tournament-upi-apps" aria-label="UPI apps">GPay <b>PhonePe</b> Paytm BHIM</div>
-                            <span>Pay exactly ₹{teamEntryFee} to {teamEntryUpiId}</span>
+            <section className="tournament-form-step tournament-payment-step">
+              <header className="tournament-step-heading">
+                <span className="tournament-step-number">3</span>
+                <div><h4>Payment</h4><p>Choose how you’d like to pay</p></div>
+              </header>
+              <div className="tournament-payment-panel">
+                <div className="tournament-payment-tabs" role="tablist" aria-label="Payment method">
+                  {[
+                    ['upi', 'UPI'],
+                    ['card', 'Card'],
+                    ['cash', 'Cash'],
+                  ].map(([method, label]) => (
+                    <button
+                      key={method}
+                      type="button"
+                      role="tab"
+                      aria-selected={paymentMethod === method}
+                      className={paymentMethod === method ? 'active' : ''}
+                      onClick={() => setPaymentMethod(method)}
+                    >
+                      <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
+                        {method === 'upi' && <><rect x="3" y="4" width="14" height="12" rx="2" /><path d="M6 8h8M6 11h5" /></>}
+                        {method === 'card' && <><rect x="2.5" y="4.5" width="15" height="11" rx="2" /><path d="M3 8h14M6 12h3" /></>}
+                        {method === 'cash' && <><rect x="2.5" y="5" width="15" height="10" rx="2" /><circle cx="10" cy="10" r="2.5" /><path d="M5 8h.01M15 12h.01" /></>}
+                      </svg>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <div className="tournament-payment-content" role="tabpanel">
+                  {paymentMethod === 'upi' && (
+                    <>
+                      <div className="tournament-upi-instructions">
+                        <div className={`tournament-upi-qr-card ${showMobileQr ? 'is-open' : ''}`}>
+                          <QRCodeSVG value={teamEntryUpiUrl} size={160} level="M" />
+                        </div>
+                        <div className="tournament-upi-guide">
+                          <strong>Pay exactly ₹{teamEntryFee}</strong>
+                          <p>Scan with GPay, PhonePe, Paytm, BHIM or any UPI app.</p>
+                          <div className="tournament-upi-id">
+                            <span>{teamEntryUpiId}</span>
+                            <button type="button" onClick={copyUpiId}>{copiedUpiId ? 'Copied' : 'Copy'}</button>
                           </div>
                         </div>
-                        <a className="tournament-upi-open" href={teamEntryUpiUrl}>Open UPI app</a>
-                        <label className="form-field">
-                          <span>UPI TRANSACTION ID / UTR <b>*</b></span>
-                          <input name="paymentRef" inputMode="numeric" pattern="[0-9]{12}" minLength={12} maxLength={12} placeholder="12-digit transaction ID" required />
-                        </label>
-                      </>
-                    )}
-                    {paymentMethod === 'card' && (
-                      <div className="tournament-card-checkout">
-                        <p>You’ll continue to Razorpay’s secure checkout to pay by credit or debit card. ATK FC does not collect or store your card details.</p>
-                        <div className="tournament-card-brands" aria-label="Accepted payment cards"><span>VISA</span><span>Mastercard</span><span>RuPay</span></div>
-                        <p className="tournament-gateway-note">Card payment is verified securely before the team entry is marked paid.</p>
                       </div>
-                    )}
-                    {paymentMethod === 'cash' && (
-                      <div className="tournament-cash-checkout">
-                        <strong>Pay ₹{teamEntryFee} to the tournament organisers.</strong>
-                        <span>Your entry will be marked pending until cash receipt is confirmed.</span>
-                      </div>
-                    )}
-                  </div>
+                      <button className="tournament-upi-qr-toggle" type="button" onClick={() => setShowMobileQr((visible) => !visible)}>
+                        {showMobileQr ? 'Hide QR code' : 'Show QR code for another phone'}
+                      </button>
+                      <a className="tournament-upi-open" href={teamEntryUpiUrl}>Open UPI app to pay</a>
+                      <label className="form-field tournament-utr-field">
+                        <span>UPI transaction ID / UTR</span>
+                        <input name="paymentRef" aria-label="UPI transaction ID or UTR" inputMode="numeric" pattern="[0-9]{12}" minLength={12} maxLength={12} placeholder="Enter your 12-digit UTR" required />
+                        <small>After paying, copy it from your UPI app’s payment history.</small>
+                      </label>
+                    </>
+                  )}
+                  {paymentMethod === 'card' && (
+                    <div className="tournament-card-checkout">
+                      <p>Pay on Razorpay’s secure checkout</p>
+                      <span>You'll be redirected to a secure third-party gateway. ATK FC does not store your card or account details.</span>
+                      <div className="tournament-card-brands" aria-label="Accepted payment cards"><span>VISA</span><span>Mastercard</span><span>RuPay</span></div>
+                    </div>
+                  )}
+                  {paymentMethod === 'cash' && (
+                    <div className="tournament-cash-checkout">
+                      <strong>Pay ₹{teamEntryFee} to the tournament organisers.</strong>
+                      <span>Your entry will be marked pending until cash receipt is confirmed.</span>
+                    </div>
+                  )}
                 </div>
-                <aside className="tournament-price-details">
-                  <h5>Price details</h5>
-                  <div><span>Team registration</span><strong>₹{teamEntryFee}</strong></div>
-                  <div className="tournament-price-total"><span>Total payable amount</span><strong>₹{teamEntryFee}</strong></div>
-                  <p>One-time tournament entry fee</p>
-                </aside>
               </div>
-            </div>
+            </section>
           </>
         ) : (
           <div className="tournament-card-pending">
@@ -322,7 +352,13 @@ export function TournamentRegistration({ onEntryReceived }) {
         {message && <p className="form-success" role="status">{message}</p>}
         {!registeredTeamId && (
           <button className="button button-gold tournament-submit" type="submit" disabled={submitting}>
-            {submitting ? 'SAVING ENTRY…' : paymentMethod === 'card' ? `REGISTER & CONTINUE TO PAYMENT · ₹${teamEntryFee}` : 'REGISTER YOUR TEAM'}
+            {submitting
+              ? 'SAVING ENTRY…'
+              : paymentMethod === 'card'
+                ? `Continue to pay ₹${teamEntryFee}`
+                : paymentMethod === 'cash'
+                  ? 'Register and pay in cash'
+                  : 'Register team'}
           </button>
         )}
       </form>
@@ -426,7 +462,7 @@ export function TournamentFixtures() {
         const year = await fetchYear()
         const { data, error: queryError } = await supabase
           .from('matches')
-          .select('id, year, round, match_no, team_a, team_b, starts_at, score_a, score_b, winner, squad_photo_url:photo_url, a:teams!matches_team_a_fkey(name), b:teams!matches_team_b_fkey(name)')
+          .select('id, year, round, match_no, team_a, team_b, starts_at, score_a, score_b, winner, team_a_players, team_b_players, team_a_photo_url, team_b_photo_url, squad_photo_url:photo_url, a:teams!matches_team_a_fkey(name), b:teams!matches_team_b_fkey(name)')
           .eq('year', year)
         if (queryError) throw queryError
         if (active) setFixtures(data || [])
@@ -454,7 +490,13 @@ export function TournamentFixtures() {
             return (
               <section className="fixture-round" key={code}>
                 <h4>{label}</h4>
-                {roundFixtures.length ? roundFixtures.map((match) => (
+                {roundFixtures.length ? roundFixtures.map((match) => {
+                  const sideSquads = [
+                    { key: 'a', name: match.a?.name || 'Team A', photo: match.team_a_photo_url, players: (match.team_a_players || '').split(/\r?\n/).map((player) => player.trim()).filter(Boolean) },
+                    { key: 'b', name: match.b?.name || 'Team B', photo: match.team_b_photo_url, players: (match.team_b_players || '').split(/\r?\n/).map((player) => player.trim()).filter(Boolean) },
+                  ]
+                  const hasSideSquads = sideSquads.some((squad) => squad.photo || squad.players.length)
+                  return (
                   <article className="tournament-fixture" key={match.id}>
                     <div className="fixture-topline">
                       <strong>Match {match.match_no}</strong>
@@ -465,11 +507,26 @@ export function TournamentFixtures() {
                       <span className="fixture-opponent">{match.b?.name || 'TBD'}</span>
                       {match.score_a != null && match.score_b != null && <b>{match.score_a} – {match.score_b}</b>}
                     </div>
-                    {match.squad_photo_url && (
+                    {hasSideSquads ? (
+                      <div className="fixture-squad-grid">
+                        {sideSquads.map((squad) => (
+                          <section className="fixture-squad" key={squad.key}>
+                            <h5>{squad.name}</h5>
+                            {squad.photo
+                              ? <img className="tournament-fixture-photo" src={squad.photo} alt={`${squad.name} squad for match ${match.match_no}`} />
+                              : <div className="fixture-squad-photo-empty">No squad photo added</div>}
+                            {squad.players.length
+                              ? <ul>{squad.players.map((player, index) => <li key={`${index}-${player}`}>{player}</li>)}</ul>
+                              : <p>No players listed for this match.</p>}
+                          </section>
+                        ))}
+                      </div>
+                    ) : match.squad_photo_url && (
                       <img className="tournament-fixture-photo" src={match.squad_photo_url} alt={`Squad photo for match ${match.match_no}`} />
                     )}
                   </article>
-                )) : <p className="admin-note">No fixtures yet</p>}
+                  )
+                }) : <p className="admin-note">No fixtures yet</p>}
               </section>
             )
           })}
@@ -507,6 +564,10 @@ const emptyMatch = {
   score_b: '',
   winner: '',
   squad_photo_url: '',
+  team_a_players: '',
+  team_b_players: '',
+  team_a_photo_url: '',
+  team_b_photo_url: '',
 }
 
 export function AdminPage() {
@@ -520,7 +581,8 @@ export function AdminPage() {
   const [teamSearch, setTeamSearch] = useState('')
   const [fixtures, setFixtures] = useState([])
   const [matchForm, setMatchForm] = useState(emptyMatch)
-  const [squadPhotoFile, setSquadPhotoFile] = useState(null)
+  const [teamAPhotoFile, setTeamAPhotoFile] = useState(null)
+  const [teamBPhotoFile, setTeamBPhotoFile] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -540,7 +602,7 @@ export function AdminPage() {
       (async () => {
         try {
           return await supabase.from('matches')
-            .select('id, year, round, match_no, team_a, team_b, starts_at, score_a, score_b, winner, squad_photo_url:photo_url, a:teams!matches_team_a_fkey(name), b:teams!matches_team_b_fkey(name)')
+            .select('id, year, round, match_no, team_a, team_b, starts_at, score_a, score_b, winner, team_a_players, team_b_players, team_a_photo_url, team_b_photo_url, squad_photo_url:photo_url, a:teams!matches_team_a_fkey(name), b:teams!matches_team_b_fkey(name)')
             .eq('year', tournamentYear)
             .order('round')
             .order('match_no')
@@ -705,8 +767,13 @@ export function AdminPage() {
       winner: match.winner ?? '',
       team_a: match.team_a ?? '',
       team_b: match.team_b ?? '',
-      squad_photo_url: match.squad_photo_url ?? '',
+      team_a_players: match.team_a_players ?? '',
+      team_b_players: match.team_b_players ?? '',
+      team_a_photo_url: match.team_a_photo_url ?? '',
+      team_b_photo_url: match.team_b_photo_url ?? '',
     })
+    setTeamAPhotoFile(null)
+    setTeamBPhotoFile(null)
     setError('')
     setNotice('')
   }
@@ -726,20 +793,27 @@ export function AdminPage() {
       score_a: matchForm.score_a === '' ? null : Number(matchForm.score_a),
       score_b: matchForm.score_b === '' ? null : Number(matchForm.score_b),
       winner: matchForm.winner || null,
-      photo_url: matchForm.squad_photo_url || null,
+      team_a_players: matchForm.team_a_players.trim(),
+      team_b_players: matchForm.team_b_players.trim(),
+      team_a_photo_url: matchForm.team_a_photo_url || null,
+      team_b_photo_url: matchForm.team_b_photo_url || null,
     }
     try {
-      if (squadPhotoFile) {
-        if (!squadPhotoFile.type.startsWith('image/')) throw new Error('Select an image file.')
-        if (squadPhotoFile.size > 10 * 1024 * 1024) throw new Error('Photo must be smaller than 10 MB.')
-        const extension = squadPhotoFile.name.split('.').pop()?.toLowerCase() || 'jpg'
-        const objectPath = `${year}/match-${matchForm.match_no}-${Date.now()}.${extension}`
+      const uploadSquadPhoto = async (file, side) => {
+        if (!file.type.startsWith('image/')) throw new Error('Select an image file.')
+        if (file.size > 10 * 1024 * 1024) throw new Error('Photo must be smaller than 10 MB.')
+        const extension = file.name.split('.').pop()?.toLowerCase() || 'jpg'
+        const objectPath = `${year}/match-${matchForm.match_no}-team-${side}-${Date.now()}.${extension}`
         const { error: uploadError } = await supabase.storage
           .from('match-squad-photos')
-          .upload(objectPath, squadPhotoFile, { contentType: squadPhotoFile.type, upsert: true })
+          .upload(objectPath, file, { contentType: file.type, upsert: true })
         if (uploadError) throw uploadError
-        payload.photo_url = supabase.storage.from('match-squad-photos').getPublicUrl(objectPath).data.publicUrl
+        return supabase.storage.from('match-squad-photos').getPublicUrl(objectPath).data.publicUrl
       }
+
+      if (teamAPhotoFile) payload.team_a_photo_url = await uploadSquadPhoto(teamAPhotoFile, 'a')
+      if (teamBPhotoFile) payload.team_b_photo_url = await uploadSquadPhoto(teamBPhotoFile, 'b')
+
       const request = matchForm.id
         ? supabase.from('matches').update(payload).eq('id', matchForm.id)
         : supabase.from('matches').insert(payload)
@@ -747,7 +821,8 @@ export function AdminPage() {
       if (saveError) throw saveError
       setNotice(matchForm.id ? 'Match updated.' : 'Match added.')
       setMatchForm(emptyMatch)
-      setSquadPhotoFile(null)
+      setTeamAPhotoFile(null)
+      setTeamBPhotoFile(null)
       await refresh()
     } catch (saveError) {
       setError(adminError(saveError))
@@ -766,7 +841,10 @@ export function AdminPage() {
       if (deleteError) throw deleteError
       setNotice('Match deleted.')
       if (matchForm.id === matchId) setMatchForm(emptyMatch)
-      if (matchForm.id === matchId) setSquadPhotoFile(null)
+      if (matchForm.id === matchId) {
+        setTeamAPhotoFile(null)
+        setTeamBPhotoFile(null)
+      }
       await refresh()
     } catch (deleteError) {
       setError(adminError(deleteError))
@@ -869,7 +947,7 @@ export function AdminPage() {
             <div className="admin-panel-heading">
               <h2>WhatsApp controls</h2>
             </div>
-            <p className="admin-note">From the configured admin WhatsApp number: NEW, TEAMS, TEAM &lt;id&gt;, APPROVE &lt;id&gt;, REJECT &lt;id&gt;, DELETE &lt;id&gt; (confirm when prompted), PAID &lt;id&gt;, MATCHES, SCORE R64-1 2-1, or CLEAR R64-1. Send a squad photo with caption R64-1.</p>
+            <p className="admin-note">From the configured admin WhatsApp number: NEW, TEAMS, TEAM &lt;id&gt;, APPROVE &lt;id&gt;, REJECT &lt;id&gt;, DELETE &lt;id&gt; (confirm when prompted), PAID &lt;id&gt;, MATCHES, SCORE R64-1 2-1, or CLEAR R64-1. Send each team photo with caption R64-1 A or R64-1 B.</p>
           </section>
 
           <section className="admin-panel">
@@ -877,15 +955,27 @@ export function AdminPage() {
             <form className="admin-match-form" onSubmit={saveMatch}>
               <label className="form-field"><span>ROUND</span><select value={matchForm.round} onChange={(event) => setMatchForm({ ...matchForm, round: event.target.value })}>{rounds.map(([code, label]) => <option value={code} key={code}>{label}</option>)}</select></label>
               <label className="form-field"><span>MATCH NO</span><input type="number" min="1" value={matchForm.match_no} onChange={(event) => setMatchForm({ ...matchForm, match_no: event.target.value })} required /></label>
-              <label className="form-field"><span>TEAM A</span><select value={matchForm.team_a} onChange={(event) => setMatchForm({ ...matchForm, team_a: event.target.value, winner: '' })}><option value="">TBD</option>{teamOptions.map((team) => <option value={team.id} key={team.id}>{team.name}</option>)}</select></label>
-              <label className="form-field"><span>TEAM B</span><select value={matchForm.team_b} onChange={(event) => setMatchForm({ ...matchForm, team_b: event.target.value, winner: '' })}><option value="">TBD</option>{teamOptions.map((team) => <option value={team.id} key={team.id}>{team.name}</option>)}</select></label>
+              <label className="form-field"><span>TEAM A</span><select value={matchForm.team_a} onChange={(event) => { setMatchForm({ ...matchForm, team_a: event.target.value, winner: '', team_a_players: '', team_a_photo_url: '' }); setTeamAPhotoFile(null) }}><option value="">TBD</option>{teamOptions.map((team) => <option value={team.id} key={team.id}>{team.name}</option>)}</select></label>
+              <label className="form-field"><span>TEAM B</span><select value={matchForm.team_b} onChange={(event) => { setMatchForm({ ...matchForm, team_b: event.target.value, winner: '', team_b_players: '', team_b_photo_url: '' }); setTeamBPhotoFile(null) }}><option value="">TBD</option>{teamOptions.map((team) => <option value={team.id} key={team.id}>{team.name}</option>)}</select></label>
               <label className="form-field"><span>DATE &amp; TIME</span><input type="datetime-local" value={matchForm.starts_at} onChange={(event) => setMatchForm({ ...matchForm, starts_at: event.target.value })} /></label>
               <label className="form-field"><span>TEAM A SCORE</span><input type="number" min="0" value={matchForm.score_a} onChange={(event) => setMatchForm({ ...matchForm, score_a: event.target.value })} /></label>
               <label className="form-field"><span>TEAM B SCORE</span><input type="number" min="0" value={matchForm.score_b} onChange={(event) => setMatchForm({ ...matchForm, score_b: event.target.value })} disabled={!matchForm.team_b} /></label>
               <label className="form-field"><span>WINNER</span><select value={matchForm.winner} onChange={(event) => setMatchForm({ ...matchForm, winner: event.target.value })}><option value="">No winner yet</option>{possibleWinners.map((team) => <option value={team.id} key={team.id}>{team.name}</option>)}</select></label>
-              <label className="form-field"><span>MATCH SQUAD PHOTO</span><input type="file" accept="image/*" onChange={(event) => setSquadPhotoFile(event.target.files?.[0] || null)} /></label>
-              {matchForm.squad_photo_url && <img className="admin-match-photo-preview" src={matchForm.squad_photo_url} alt="Current match squad" />}
-              <div className="admin-match-actions"><button className="button button-gold" type="submit" disabled={busy}>{matchForm.id ? 'Save match' : 'Add match'}</button>{matchForm.id && <button className="admin-secondary-button" type="button" onClick={() => { setMatchForm(emptyMatch); setSquadPhotoFile(null) }}>Cancel edit</button>}</div>
+              <div className="admin-match-squads">
+                <div className="admin-match-squad">
+                  <label className="form-field"><span>TEAM A PLAYERS (one per line)</span><textarea rows={5} placeholder="Enter this match’s Team A lineup" value={matchForm.team_a_players} onChange={(event) => setMatchForm({ ...matchForm, team_a_players: event.target.value })} disabled={!matchForm.team_a} /></label>
+                  <label className="form-field"><span>TEAM A SQUAD PHOTO</span><input type="file" accept="image/*" onChange={(event) => setTeamAPhotoFile(event.target.files?.[0] || null)} disabled={!matchForm.team_a} /></label>
+                  {matchForm.team_a_photo_url && <img className="admin-match-photo-preview" src={matchForm.team_a_photo_url} alt="Current Team A match squad" />}
+                  {teamAPhotoFile && <small>New photo: {teamAPhotoFile.name}</small>}
+                </div>
+                <div className="admin-match-squad">
+                  <label className="form-field"><span>TEAM B PLAYERS (one per line)</span><textarea rows={5} placeholder="Enter this match’s Team B lineup" value={matchForm.team_b_players} onChange={(event) => setMatchForm({ ...matchForm, team_b_players: event.target.value })} disabled={!matchForm.team_b} /></label>
+                  <label className="form-field"><span>TEAM B SQUAD PHOTO</span><input type="file" accept="image/*" onChange={(event) => setTeamBPhotoFile(event.target.files?.[0] || null)} disabled={!matchForm.team_b} /></label>
+                  {matchForm.team_b_photo_url && <img className="admin-match-photo-preview" src={matchForm.team_b_photo_url} alt="Current Team B match squad" />}
+                  {teamBPhotoFile && <small>New photo: {teamBPhotoFile.name}</small>}
+                </div>
+              </div>
+              <div className="admin-match-actions"><button className="button button-gold" type="submit" disabled={busy}>{matchForm.id ? 'Save match' : 'Add match'}</button>{matchForm.id && <button className="admin-secondary-button" type="button" onClick={() => { setMatchForm(emptyMatch); setTeamAPhotoFile(null); setTeamBPhotoFile(null) }}>Cancel edit</button>}</div>
             </form>
             {fixtures.length ? fixtures.map((match) => (
               <article className="admin-match" key={match.id}>

@@ -41,6 +41,8 @@ type MatchRow = {
   score_b: number | null
   winner: number | null
   photo_url?: string | null
+  team_a_photo_url?: string | null
+  team_b_photo_url?: string | null
   a?: { name: string } | null
   b?: { name: string } | null
 }
@@ -296,7 +298,7 @@ async function findMatch(reference: string): Promise<MatchRow | null> {
     const year = await currentYear()
     const { data, error } = await supabase
       .from('matches')
-      .select('id, year, round, match_no, team_a, team_b, score_a, score_b, winner, photo_url, a:teams!matches_team_a_fkey(name), b:teams!matches_team_b_fkey(name)')
+      .select('id, year, round, match_no, team_a, team_b, score_a, score_b, winner, photo_url, team_a_photo_url, team_b_photo_url, a:teams!matches_team_a_fkey(name), b:teams!matches_team_b_fkey(name)')
       .eq('id', Number(reference))
       .eq('year', year)
       .maybeSingle()
@@ -308,7 +310,7 @@ async function findMatch(reference: string): Promise<MatchRow | null> {
   const year = await currentYear()
   const { data, error } = await supabase
     .from('matches')
-    .select('id, year, round, match_no, team_a, team_b, score_a, score_b, winner, photo_url, a:teams!matches_team_a_fkey(name), b:teams!matches_team_b_fkey(name)')
+    .select('id, year, round, match_no, team_a, team_b, score_a, score_b, winner, photo_url, team_a_photo_url, team_b_photo_url, a:teams!matches_team_a_fkey(name), b:teams!matches_team_b_fkey(name)')
     .eq('year', year)
     .eq('round', code.round)
     .eq('match_no', code.matchNo)
@@ -321,7 +323,7 @@ function matchLine(match: MatchRow) {
   const score = match.score_a == null || match.score_b == null
     ? 'v'
     : `${match.score_a}-${match.score_b}`
-  const photo = match.photo_url ? ' · 📷' : ''
+  const photo = match.photo_url || match.team_a_photo_url || match.team_b_photo_url ? ' · 📷' : ''
   return `${matchCode(match.round, match.match_no)}: ${match.a?.name || 'TBD'} ${score} ${match.b?.name || 'TBD'}${photo}`
 }
 
@@ -331,7 +333,7 @@ async function matchCommand(command: string): Promise<string | BotReply | null> 
     const year = await currentYear()
     const { data, error } = await supabase
       .from('matches')
-      .select('id, year, round, match_no, team_a, team_b, score_a, score_b, winner, photo_url, a:teams!matches_team_a_fkey(name), b:teams!matches_team_b_fkey(name)')
+      .select('id, year, round, match_no, team_a, team_b, score_a, score_b, winner, photo_url, team_a_photo_url, team_b_photo_url, a:teams!matches_team_a_fkey(name), b:teams!matches_team_b_fkey(name)')
       .eq('year', year)
       .order('round')
       .order('match_no')
@@ -385,7 +387,7 @@ async function matchCommand(command: string): Promise<string | BotReply | null> 
     .from('matches')
     .update({ score_a: scoreA, score_b: scoreB, winner: winnerId })
     .eq('id', match.id)
-    .select('id, year, round, match_no, team_a, team_b, score_a, score_b, winner, photo_url, a:teams!matches_team_a_fkey(name), b:teams!matches_team_b_fkey(name)')
+    .select('id, year, round, match_no, team_a, team_b, score_a, score_b, winner, photo_url, team_a_photo_url, team_b_photo_url, a:teams!matches_team_a_fkey(name), b:teams!matches_team_b_fkey(name)')
     .single()
   if (error) throw error
   return `✅ ${matchLine(data)}\n${data.round === 'FINAL' ? `🏆 ${data.winner === data.team_a ? data.a?.name : data.b?.name} are the champions!` : 'Result saved.'}`
@@ -407,9 +409,12 @@ async function downloadWhatsAppMedia(mediaId: string) {
 }
 
 async function handlePhoto(caption: string, mediaId: string) {
-  const reference = caption.trim().replace(/^PHOTO\s+/i, '')
+  const photoCaption = caption.trim().replace(/^PHOTO\s+/i, '')
+  const sideMatch = photoCaption.match(/^(.*?)\s+([AB])$/i)
+  const reference = sideMatch ? sideMatch[1].trim() : photoCaption
+  const side = sideMatch?.[2].toLowerCase()
   const match = await findMatch(reference)
-  if (!match) throw new Error('Match not found. Use a caption such as R64-1 or PHOTO R64-1.')
+  if (!match) throw new Error('Match not found. Use a caption such as R64-1 A or PHOTO R64-1 B.')
   const media = await downloadWhatsAppMedia(mediaId)
   const extension = media.mime.includes('png') ? 'png' : media.mime.includes('webp') ? 'webp' : 'jpg'
   const path = `${match.year}/whatsapp-match-${match.id}-${Date.now()}.${extension}`
@@ -421,12 +426,15 @@ async function handlePhoto(caption: string, mediaId: string) {
     })
   if (uploadError) throw uploadError
   const publicUrl = supabase.storage.from('match-squad-photos').getPublicUrl(path).data.publicUrl
-  const { error } = await supabase
-    .from('matches')
-    .update({ photo_url: publicUrl })
-    .eq('id', match.id)
+  const photoUpdate = side === 'a'
+    ? { team_a_photo_url: publicUrl }
+    : side === 'b'
+      ? { team_b_photo_url: publicUrl }
+      : { photo_url: publicUrl }
+  const { error } = await supabase.from('matches').update(photoUpdate).eq('id', match.id)
   if (error) throw error
-  return `Photo saved for ${matchCode(match.round, match.match_no)}.`
+  const teamName = side === 'a' ? match.a?.name || 'Team A' : side === 'b' ? match.b?.name || 'Team B' : 'match'
+  return `Photo saved for ${teamName} in ${matchCode(match.round, match.match_no)}.`
 }
 
 async function verifyNotificationSecret(request: Request) {
@@ -543,7 +551,7 @@ async function handleAdminMessage(message: WhatsAppMessage, sender: string) {
     }
     await sendWhatsApp(
       sender,
-      'Commands:\nNEW · TEAMS · TEAM <id>\nAPPROVE <id> · REJECT <id> · DELETE <id>\nPAID <id> · UNPAID <id>\nMATCHES · SCORE R64-1 2-1 · CLEAR R64-1\nPhoto: send an image captioned R64-1',
+      'Commands:\nNEW · TEAMS · TEAM <id>\nAPPROVE <id> · REJECT <id> · DELETE <id>\nPAID <id> · UNPAID <id>\nMATCHES · SCORE R64-1 2-1 · CLEAR R64-1\nTeam photos: send an image captioned R64-1 A or R64-1 B',
     )
   } catch (error) {
     await sendWhatsApp(sender, `Error: ${error instanceof Error ? error.message : String(error)}`)

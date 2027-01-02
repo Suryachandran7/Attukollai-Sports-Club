@@ -242,6 +242,12 @@ function TournamentSection() {
           <div className="tournament-register-copy">
             <span>TEAM ENTRY</span>
             <h3>REGISTER<br />YOUR TEAM</h3>
+            <p>Add your captain and players, then pay the entry fee.</p>
+            <div className="tournament-register-fee">
+              <span>ENTRY FEE</span>
+              <strong>₹500</strong>
+              <small>One-time, per team</small>
+            </div>
           </div>
           <TournamentRegistration onEntryReceived={() => setRegisteredTeamsRefresh((count) => count + 1)} />
         </Reveal>
